@@ -1,0 +1,46 @@
+name: Keep Backend Awake
+
+on:
+  schedule:
+    - cron: '0 * * * *' # Runs every hour
+  workflow_dispatch: # Allows manual triggering from the GitHub Actions tab
+
+jobs:
+  ping:
+    name: Ping Backend Server
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ping Backend Endpoint
+        run: |
+          if [ -z "${{ secrets.BACKEND_URL }}" ]; then
+            echo "::error::BACKEND_URL secret is not defined in GitHub repository secrets. Please configure it."
+            exit 1
+          fi
+
+          echo "Initiating keep-alive ping..."
+          
+          # Curl with:
+          # -s: Silent mode (no progress bar)
+          # -o /dev/null: Discard response body
+          # -w "%{http_code}": Print the HTTP status code
+          # --connect-timeout 60: Wait up to 60 seconds to connect (helpful for sleeping free-tier servers)
+          # --max-time 120: Maximum time allowed for the transfer
+          # --retry 3: Retry up to 3 times on transient errors
+          # --retry-delay 5: Wait 5 seconds between retries
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            --connect-timeout 60 \
+            --max-time 120 \
+            --retry 3 \
+            --retry-delay 5 \
+            "${{ secrets.BACKEND_URL }}")
+
+          echo "Backend responded with HTTP status code: $HTTP_STATUS"
+
+          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 400 ]; then
+            echo "Keep-alive ping successful!"
+          elif [ "$HTTP_STATUS" -eq 401 ] || [ "$HTTP_STATUS" -eq 403 ]; then
+            echo "Ping hit an authenticated route, but the server is awake! (HTTP $HTTP_STATUS)"
+          else
+            echo "::warning::Ping returned unexpected HTTP status code $HTTP_STATUS. The server might be down or misconfigured."
+          fi
