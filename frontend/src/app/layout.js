@@ -6,7 +6,11 @@ import { Leaf, Heart, Github } from "lucide-react";
 import Link from "next/link";
 
 export const metadata = {
-  title: "Plateful – Save Food, Save Money, Save the Planet",
+  metadataBase: new URL("https://theplateful.tech"),
+  title: {
+    default: "Plateful – Save Food, Save Money, Save the Planet",
+    template: "%s | Plateful",
+  },
   description:
     "Rescue surplus meals from local restaurants and vendors at up to 50% off. Reduce waste, eat well, and make a real impact on the environment.",
 };
