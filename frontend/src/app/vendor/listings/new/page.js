@@ -81,18 +81,29 @@ export default function NewListingPage() {
         ).toFixed(2)
       : "";
 
-  function timeToInstant(timeStr) {
+  function timeToInstant(timeStr, referenceDate = new Date()) {
     if (!timeStr) return null;
-    const today = new Date();
+    const d = new Date(referenceDate);
     const [hours, minutes] = timeStr.split(":");
-    today.setHours(parseInt(hours), parseInt(minutes), 0, 0);
-    return today.toISOString();
+    d.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+    return d;
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
     setLoading(true);
     try {
+      // Build start/end as Date objects first so we can compare them
+      const startDate = timeToInstant(form.pickupStartTime);
+      let endDate = timeToInstant(form.pickupEndTime);
+
+      if (startDate && endDate) {
+        // If end time is at or before start time it must span midnight — add one day
+        if (endDate <= startDate) {
+          endDate = new Date(endDate.getTime() + 24 * 60 * 60 * 1000);
+        }
+      }
+
       await createListing({
         foodName: isSurprise ? "Surprise Box" : form.foodName,
         description: form.description,
@@ -101,8 +112,8 @@ export default function NewListingPage() {
         discountPercent: parseFloat(form.discountPercent),
         quantityAvailable: parseInt(form.quantityAvailable),
         category: form.category,
-        pickupStartTime: timeToInstant(form.pickupStartTime),
-        pickupEndTime: timeToInstant(form.pickupEndTime),
+        pickupStartTime: startDate ? startDate.toISOString() : null,
+        pickupEndTime: endDate ? endDate.toISOString() : null,
         listingType: form.listingType,
         boxValue: isSurprise && form.boxValue ? parseFloat(form.boxValue) : null,
         expiryDate: isNearExpiry && form.expiryDate

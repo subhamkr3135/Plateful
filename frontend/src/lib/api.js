@@ -34,7 +34,7 @@ export async function getFoods(params = {}) {
 }
 
 export async function getNearbyFoods(lat, lng, radiusKm = 10) {
-  return request(`/foods/nearby?latitude=${lat}&longitude=${lng}&radiusKm=${radiusKm}`);
+  return request(`/foods/nearby?lat=${lat}&lng=${lng}&radius=${radiusKm}`);
 }
 
 export async function getFoodById(id) {

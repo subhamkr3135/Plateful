@@ -21,6 +21,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT o FROM Order o JOIN FETCH o.listing l JOIN FETCH o.vendor v JOIN FETCH o.user u WHERE o.id = :orderId")
     Optional<Order> findByIdWithDetails(@Param("orderId") UUID orderId);
 
+    /** Admin — all orders across all vendors, associations eagerly fetched */
+    @Query("SELECT o FROM Order o JOIN FETCH o.listing l JOIN FETCH o.vendor v JOIN FETCH o.user u ORDER BY o.createdAt DESC")
+    List<Order> findAllWithDetails();
+
     /** Vendor analytics — aggregated directly from orders table (no view dependency) */
     @Query(value = "SELECT o.vendor_id as vendorId, COUNT(*) as totalOrders, " +
             "COALESCE(SUM(o.total_amount), 0) as totalRevenue, " +

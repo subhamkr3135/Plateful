@@ -18,6 +18,7 @@ public class ImpactService {
     @Value("${app.impact.co2-per-meal-kg}")
     private double co2PerMealKg;
 
+    @Transactional(readOnly = true)
     public ImpactMetrics getMetrics() {
         return impactMetricsRepository.findAll()
                 .stream()
@@ -25,19 +26,25 @@ public class ImpactService {
                 .orElse(ImpactMetrics.builder().build());
     }
 
+    /**
+     * Atomically increments all impact counters in a single SQL UPDATE.
+     * This avoids the read-modify-write race condition that caused concurrent
+     * order completions to overwrite each other's changes.
+     */
     @Transactional
     public void recordCompletion(int quantity, BigDecimal revenue) {
-        ImpactMetrics metrics = impactMetricsRepository.findAll()
-                .stream()
-                .findFirst()
-                .orElse(ImpactMetrics.builder().build());
+        BigDecimal co2Saved = BigDecimal.valueOf(quantity * co2PerMealKg);
+        int updated = impactMetricsRepository.incrementMetrics(quantity, co2Saved, revenue);
 
-        metrics.setMealsSaved(metrics.getMealsSaved() + quantity);
-        metrics.setCo2SavedKg(metrics.getCo2SavedKg().add(
-                BigDecimal.valueOf(quantity * co2PerMealKg)));
-        metrics.setRevenueRecovered(metrics.getRevenueRecovered().add(revenue));
-        metrics.setTotalOrders(metrics.getTotalOrders() + 1);
-
-        impactMetricsRepository.save(metrics);
+        // If no singleton row exists yet, create it and retry
+        if (updated == 0) {
+            ImpactMetrics seed = ImpactMetrics.builder()
+                    .mealsSaved((long) quantity)
+                    .co2SavedKg(co2Saved)
+                    .revenueRecovered(revenue)
+                    .totalOrders(1L)
+                    .build();
+            impactMetricsRepository.save(seed);
+        }
     }
 }

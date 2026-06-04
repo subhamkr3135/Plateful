@@ -42,6 +42,6 @@ public class OrderController {
     public ResponseEntity<OrderResponse> cancelOrder(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable UUID id) {
-        return ResponseEntity.ok(orderService.cancelOrder(id));
+        return ResponseEntity.ok(orderService.cancelOrder(id, principal.getId()));
     }
 }

@@ -65,6 +65,12 @@ public class FoodListingService {
         Vendor vendor = vendorRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Vendor profile not found"));
 
+        // Validate pickup window — end time must be strictly after start time
+        if (request.getPickupStartTime() != null && request.getPickupEndTime() != null
+                && !request.getPickupEndTime().isAfter(request.getPickupStartTime())) {
+            throw new IllegalArgumentException("Pickup end time must be after pickup start time");
+        }
+
         String type = request.getListingType() != null ? request.getListingType() : "REGULAR";
 
         BigDecimal sellingPrice = request.getOriginalPrice()

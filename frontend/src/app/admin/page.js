@@ -216,7 +216,7 @@ export default function AdminPage() {
                   <div className="flex justify-between items-start">
                     <div>
                       <h3 className="font-bold text-gray-900">{o.foodName}</h3>
-                      <p className="text-sm text-gray-500">{o.vendorName}</p>
+                      <p className="text-sm text-gray-500">{o.restaurantName}</p>
                     </div>
                     <span
                       className={`text-xs font-semibold px-2.5 py-1 rounded-lg ${

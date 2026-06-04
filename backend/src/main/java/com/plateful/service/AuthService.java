@@ -39,6 +39,11 @@ public class AuthService {
         }
         Role role = Role.valueOf(roleStr);
 
+        // Prevent privilege escalation — ADMIN accounts cannot be self-registered
+        if (role == Role.ROLE_ADMIN) {
+            throw new IllegalArgumentException("Cannot register with ADMIN role");
+        }
+
         User user = User.builder()
                 .name(request.getName())
                 .email(request.getEmail())

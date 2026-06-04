@@ -33,16 +33,18 @@ public class OrderService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        FoodListing listing = foodListingRepository.findById(request.getListingId())
+        // Acquire a pessimistic write lock on the listing row to prevent stock oversell
+        // when multiple customers purchase the last units simultaneously.
+        FoodListing listing = foodListingRepository.findByIdForUpdate(request.getListingId())
                 .orElseThrow(() -> new IllegalArgumentException("Listing not found"));
+
+        if (!listing.getIsActive()) {
+            throw new IllegalArgumentException("Listing is no longer active");
+        }
 
         int available = listing.getQuantityAvailable() - listing.getQuantitySold();
         if (request.getQuantity() > available) {
             throw new IllegalArgumentException("Only " + available + " items available");
-        }
-
-        if (!listing.getIsActive()) {
-            throw new IllegalArgumentException("Listing is no longer active");
         }
 
         BigDecimal totalAmount = listing.getSellingPrice().multiply(BigDecimal.valueOf(request.getQuantity()));
@@ -71,6 +73,7 @@ public class OrderService {
         return toResponse(order);
     }
 
+    @Transactional(readOnly = true)
     public List<OrderResponse> getCustomerOrders(UUID userId) {
         return orderRepository.findByUserIdWithDetails(userId)
                 .stream()
@@ -78,8 +81,17 @@ public class OrderService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<OrderResponse> getVendorOrders(UUID vendorId) {
         return orderRepository.findByVendorIdWithDetails(vendorId)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getAllOrders() {
+        return orderRepository.findAllWithDetails()
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -95,7 +107,7 @@ public class OrderService {
 
     @Transactional
     public OrderResponse confirmPayment(UUID orderId, String paymentId, String razorpayOrderId, String signature) {
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
 
         order.setPaymentStatus(PaymentStatus.PAID);
@@ -109,9 +121,14 @@ public class OrderService {
     }
 
     @Transactional
-    public OrderResponse completeOrder(UUID orderId) {
-        Order order = orderRepository.findById(orderId)
+    public OrderResponse completeOrder(UUID orderId, UUID vendorId) {
+        Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+
+        // IDOR protection: ensure the completing vendor owns this order
+        if (!order.getVendor().getId().equals(vendorId)) {
+            throw new SecurityException("Not authorized to complete this order");
+        }
 
         order.setOrderStatus(OrderStatus.COMPLETED);
         order = orderRepository.save(order);
@@ -123,9 +140,14 @@ public class OrderService {
     }
 
     @Transactional
-    public OrderResponse verifyPickupAndComplete(UUID orderId, String pickupCode) {
-        Order order = orderRepository.findById(orderId)
+    public OrderResponse verifyPickupAndComplete(UUID orderId, String pickupCode, UUID vendorId) {
+        Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+
+        // IDOR protection: ensure the verifying vendor owns this order
+        if (!order.getVendor().getId().equals(vendorId)) {
+            throw new SecurityException("Not authorized to verify this order");
+        }
 
         if (order.getOrderStatus() != OrderStatus.CONFIRMED) {
             throw new IllegalArgumentException("Order is not in CONFIRMED status");
@@ -145,9 +167,14 @@ public class OrderService {
     }
 
     @Transactional
-    public OrderResponse cancelOrder(UUID orderId) {
-        Order order = orderRepository.findById(orderId)
+    public OrderResponse cancelOrder(UUID orderId, UUID userId) {
+        Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+
+        // IDOR protection: ensure only the customer who placed the order can cancel it
+        if (!order.getUser().getId().equals(userId)) {
+            throw new SecurityException("Not authorized to cancel this order");
+        }
 
         if (order.getOrderStatus() == OrderStatus.COMPLETED) {
             throw new IllegalArgumentException("Cannot cancel a completed order");

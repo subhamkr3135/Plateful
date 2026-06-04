@@ -2,12 +2,15 @@ package com.plateful.repository;
 
 import com.plateful.model.entity.FoodListing;
 import com.plateful.model.entity.Vendor;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface FoodListingRepository extends JpaRepository<FoodListing, UUID> {
@@ -57,4 +60,9 @@ public interface FoodListingRepository extends JpaRepository<FoodListing, UUID> 
         ORDER BY f.createdAt DESC
         """)
     List<FoodListing> findAvailableByListingType(@Param("now") Instant now, @Param("listingType") String listingType);
+
+    /** Pessimistic write lock — use when deducting stock during order creation */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT f FROM FoodListing f WHERE f.id = :id")
+    Optional<FoodListing> findByIdForUpdate(@Param("id") UUID id);
 }
