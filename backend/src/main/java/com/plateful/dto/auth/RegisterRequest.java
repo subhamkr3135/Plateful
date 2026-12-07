@@ -17,9 +17,10 @@ public class RegisterRequest {
     private String email;
 
     @NotBlank(message = "Password is required")
-    @Size(min = 6, max = 100, message = "Password must be 6-100 characters")
+    @Size(min = 8, max = 100, message = "Password must be 8-100 characters")
     private String password;
 
+    @Size(max = 20)
     private String phone;
 
     /** "CUSTOMER" or "VENDOR" — admin accounts are seeded */
@@ -27,7 +28,10 @@ public class RegisterRequest {
     private String role;
 
     // Vendor-specific fields (required when role=VENDOR)
+    @Size(max = 200)
     private String restaurantName;
+
+    @Size(max = 1000)
     private String address;
     private Double latitude;
     private Double longitude;

@@ -162,7 +162,6 @@ Opens at **http://localhost:3000**.
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:8080/api
-NEXT_PUBLIC_RAZORPAY_KEY_ID=rzp_test_XXXXXXXXXXXXXXX
 ```
 
 ---
@@ -222,15 +221,7 @@ RAZORPAY_KEY_ID: rzp_test_XXXXXXXXX
 RAZORPAY_KEY_SECRET: XXXXXXXXXXXXXXXX
 ```
 
-### Step 3 – Configure Frontend
-
-In `frontend/.env.local`:
-
-```env
-NEXT_PUBLIC_RAZORPAY_KEY_ID=rzp_test_XXXXXXXXX
-```
-
-### Step 4 – Payment Flow
+### Step 3 – Payment Flow
 
 ```
 Customer places order ──→ Backend creates Order (PENDING)
@@ -242,7 +233,7 @@ Customer places order ──→ Backend creates Order (PENDING)
                     ──→ Backend verifies signature & marks PAID
 ```
 
-### Step 5 – Add Razorpay Checkout to Frontend
+### Step 4 – Add Razorpay Checkout to Frontend
 
 Add the Razorpay script in your order flow:
 
@@ -252,7 +243,7 @@ Add the Razorpay script in your order flow:
 
 ```javascript
 const options = {
-  key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+  key: order.razorpayKeyId,
   amount: order.totalAmount * 100,      // in paise
   currency: "INR",
   name: "Plateful",
@@ -330,7 +321,7 @@ docker compose up --build backend
 | `SPRING_DATASOURCE_URL`        | `jdbc:postgresql://localhost:5432/plateful` | JDBC connection string |
 | `SPRING_DATASOURCE_USERNAME`   | `plateful` | DB username |
 | `SPRING_DATASOURCE_PASSWORD`   | `plateful_secret` | DB password |
-| `JWT_SECRET`                   | *(set in props)* | 256-bit secret for HS256 JWT signing |
+| `JWT_SECRET`                   | **required** | Random secret of at least 32 bytes for HS256 JWT signing |
 | `JWT_EXPIRATION`               | `86400000` | Token validity in ms (24 hours) |
 | `RAZORPAY_KEY_ID`              | `rzp_test_XXX` | Razorpay API key |
 | `RAZORPAY_KEY_SECRET`          | — | Razorpay API secret |
@@ -341,7 +332,6 @@ docker compose up --build backend
 | Variable                         | Default | Description |
 | -------------------------------- | ------- | ----------- |
 | `NEXT_PUBLIC_API_URL`           | `http://localhost:8080/api` | Backend API base URL |
-| `NEXT_PUBLIC_RAZORPAY_KEY_ID`   | — | Razorpay publishable key |
 
 ---
 

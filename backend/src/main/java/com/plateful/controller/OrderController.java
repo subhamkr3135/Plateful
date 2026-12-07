@@ -1,6 +1,7 @@
 package com.plateful.controller;
 
 import com.plateful.dto.order.CreateOrderRequest;
+import com.plateful.dto.order.ConfirmPaymentRequest;
 import com.plateful.dto.order.OrderResponse;
 import com.plateful.security.UserPrincipal;
 import com.plateful.service.OrderService;
@@ -43,5 +44,20 @@ public class OrderController {
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable UUID id) {
         return ResponseEntity.ok(orderService.cancelOrder(id, principal.getId()));
+    }
+
+    /** Customer — confirm payment after Razorpay checkout */
+    @PutMapping("/{id}/confirm-payment")
+    public ResponseEntity<OrderResponse> confirmPayment(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID id,
+            @Valid @RequestBody ConfirmPaymentRequest paymentData) {
+        return ResponseEntity.ok(orderService.confirmPayment(
+                id,
+                principal.getId(),
+                paymentData.getPaymentId(),
+                paymentData.getRazorpayOrderId(),
+                paymentData.getSignature()
+        ));
     }
 }

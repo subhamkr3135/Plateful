@@ -1,12 +1,23 @@
 "use client";
 import { useEffect, useState } from "react";
-import { getNearbyFoods, getFoods, getFoodsByType, createOrder } from "@/lib/api";
+import dynamic from "next/dynamic";
+import { getNearbyFoods, getFoods, getFoodsByType, createOrder, confirmPayment } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import FoodCard from "@/components/FoodCard";
 import toast from "react-hot-toast";
-import { Search, MapPin, Utensils, Sparkles, Gift, AlertTriangle } from "lucide-react";
+import { Search, MapPin, Utensils, Sparkles, Gift, AlertTriangle, Map, LayoutGrid } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabaseClient";
+import Script from "next/script";
+
+// Dynamic import to avoid SSR issues with Leaflet
+const MapView = dynamic(() => import("@/components/MapView"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-[500px] bg-gray-100 rounded-2xl flex items-center justify-center">
+      <div className="w-8 h-8 border-3 border-brand-200 border-t-brand-600 rounded-full animate-spin" />
+    </div>
+  ),
+});
 
 const categories = [
   "All",
@@ -33,24 +44,13 @@ export default function FoodsClientPage() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [activeTab, setActiveTab] = useState("ALL");
   const [usingLocation, setUsingLocation] = useState(false);
+  const [viewMode, setViewMode] = useState("list"); // "list" or "map"
+  const [userCoords, setUserCoords] = useState({ lat: null, lng: null });
   const { user } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
     loadFoods();
-
-    const channel = supabase
-      .channel("schema-db-changes")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "food_listings" },
-        () => loadFoods()
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
   }, []);
 
   useEffect(() => {
@@ -92,6 +92,7 @@ export default function FoodsClientPage() {
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         try {
+          setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
           const data = await getNearbyFoods(
             pos.coords.latitude,
             pos.coords.longitude,
@@ -124,8 +125,45 @@ export default function FoodsClientPage() {
     }
     try {
       const order = await createOrder({ listingId: listing.id, quantity: qty });
-      toast.success(`Order placed! Pickup code: ${order.pickupCode}`);
-      router.push("/orders");
+
+      // If Razorpay order was created (payment is PENDING), launch checkout
+      if (order.razorpayOrderId && order.paymentStatus === "PENDING" && window.Razorpay) {
+        const options = {
+          key: order.razorpayKeyId,
+          amount: order.totalAmount * 100,
+          currency: "INR",
+          name: "Plateful",
+          description: `Order: ${listing.foodName}`,
+          order_id: order.razorpayOrderId,
+          handler: async function (response) {
+            try {
+              await confirmPayment(order.id, {
+                paymentId: response.razorpay_payment_id,
+                razorpayOrderId: response.razorpay_order_id,
+                signature: response.razorpay_signature,
+              });
+              toast.success(`Payment confirmed! Pickup code: ${order.pickupCode}`);
+              router.push("/orders");
+            } catch (err) {
+              toast.error("Payment verification failed");
+            }
+          },
+          prefill: {
+            name: user.name,
+            email: user.email,
+          },
+          theme: {
+            color: "#16a34a",
+          },
+        };
+        const rzp = new window.Razorpay(options);
+        rzp.on("payment.failed", () => toast.error("Payment failed. Please try again."));
+        rzp.open();
+      } else {
+        // Dummy/fallback flow — payment already confirmed
+        toast.success(`Order placed! Pickup code: ${order.pickupCode}`);
+        router.push("/orders");
+      }
     } catch (err) {
       toast.error(err.message || "Order failed");
     }
@@ -188,17 +226,30 @@ export default function FoodsClientPage() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <button
-          onClick={usingLocation ? () => { setUsingLocation(false); loadFoods(); } : loadNearby}
-          className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-medium transition-all duration-200 whitespace-nowrap ${
-            usingLocation
-              ? "bg-brand-600 text-white shadow-lg shadow-brand-500/25"
-              : "border-2 border-gray-200 text-gray-600 hover:border-brand-500 hover:text-brand-600 hover:bg-brand-50"
-          }`}
-        >
-          <MapPin className="w-4 h-4" />
-          {usingLocation ? "Show All" : "Near Me"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={usingLocation ? () => { setUsingLocation(false); loadFoods(); } : loadNearby}
+            className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-medium transition-all duration-200 whitespace-nowrap ${
+              usingLocation
+                ? "bg-brand-600 text-white shadow-lg shadow-brand-500/25"
+                : "border-2 border-gray-200 text-gray-600 hover:border-brand-500 hover:text-brand-600 hover:bg-brand-50"
+            }`}
+          >
+            <MapPin className="w-4 h-4" />
+            {usingLocation ? "Show All" : "Near Me"}
+          </button>
+          <button
+            onClick={() => setViewMode(viewMode === "list" ? "map" : "list")}
+            className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-medium transition-all duration-200 whitespace-nowrap border-2 ${
+              viewMode === "map"
+                ? "border-blue-500 bg-blue-50 text-blue-700"
+                : "border-gray-200 text-gray-600 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50"
+            }`}
+          >
+            {viewMode === "map" ? <LayoutGrid className="w-4 h-4" /> : <Map className="w-4 h-4" />}
+            {viewMode === "map" ? "List" : "Map"}
+          </button>
+        </div>
       </div>
 
       {/* Category pills */}
@@ -280,6 +331,13 @@ export default function FoodsClientPage() {
             Check back soon — new deals drop daily!
           </p>
         </div>
+      ) : viewMode === "map" ? (
+        <MapView
+          listings={filtered}
+          userLat={userCoords.lat}
+          userLng={userCoords.lng}
+          radiusKm={user?.nearMeRadiusKm || 5}
+        />
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {filtered.map((l, i) => (
@@ -293,6 +351,9 @@ export default function FoodsClientPage() {
           ))}
         </div>
       )}
+
+      {/* Razorpay Checkout Script */}
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
     </div>
   );
 }

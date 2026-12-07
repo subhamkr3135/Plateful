@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ShoppingBag, Clock, MapPin, Sparkles, Gift, AlertTriangle, Store, Minus, Plus } from "lucide-react";
+import { ShoppingBag, Clock, MapPin, Sparkles, Gift, AlertTriangle, Store, Minus, Plus, Star, Zap } from "lucide-react";
 
 export default function FoodCard({ listing, onOrder }) {
   const [qty, setQty] = useState(1);
@@ -108,6 +108,25 @@ export default function FoodCard({ listing, onOrder }) {
           <p className="text-sm text-gray-500 mt-0.5">{listing.restaurantName}</p>
         )}
 
+        {/* Vendor rating */}
+        {listing.vendorRating > 0 && (
+          <div className="flex items-center gap-1 mt-1">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Star
+                key={star}
+                className={`w-3 h-3 ${
+                  star <= Math.round(Number(listing.vendorRating))
+                    ? "fill-amber-400 text-amber-400"
+                    : "text-gray-200"
+                }`}
+              />
+            ))}
+            <span className="text-xs text-gray-400 ml-0.5">
+              {Number(listing.vendorRating).toFixed(1)}
+            </span>
+          </div>
+        )}
+
         {/* Brand for near-expiry */}
         {isNearExpiry && listing.brand && (
           <span className="text-xs bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md w-fit mt-1">
@@ -166,6 +185,13 @@ export default function FoodCard({ listing, onOrder }) {
               : "bg-amber-50 border border-amber-100 text-amber-600"
           }`}>
             ⏰ {expiryLabel}
+          </div>
+        )}
+
+        {/* Dynamic pricing badge */}
+        {listing.dynamicPricingEnabled && (
+          <div className="mt-2 bg-blue-50 border border-blue-100 rounded-lg p-2 text-center text-xs font-medium text-blue-600 flex items-center justify-center gap-1">
+            <Zap className="w-3.5 h-3.5" /> Price Drop Active
           </div>
         )}
 

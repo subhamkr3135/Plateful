@@ -4,7 +4,6 @@ import {
   getMyListings,
   getVendorOrders,
   deleteListing,
-  completeOrder,
   verifyPickup,
   getVendorAnalytics,
 } from "@/lib/api";
@@ -23,8 +22,6 @@ import {
   Clock,
   KeyRound,
 } from "lucide-react";
-import { supabase } from "@/lib/supabaseClient";
-import { useAuth } from "@/lib/auth";
 import {
   LineChart,
   Line,
@@ -47,38 +44,9 @@ export default function VendorDashboard() {
   const [verifyingOrder, setVerifyingOrder] = useState(null);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const { user } = useAuth();
-
   useEffect(() => {
     load();
-
-    // Subscribe to realtime updates for orders
-    if (tab === "orders" && user) {
-      const channel = supabase
-        .channel("schema-orders-changes")
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "orders" },
-          (payload) => {
-            if (payload.eventType === "INSERT") {
-              setOrders((prev) => [payload.new, ...prev]);
-              toast("New order received!", { icon: "🔔" });
-            } else if (payload.eventType === "UPDATE") {
-              setOrders((prev) =>
-                prev.map((o) =>
-                  o.id === payload.new.id ? { ...o, ...payload.new } : o
-                )
-              );
-            }
-          }
-        )
-        .subscribe();
-
-      return () => {
-        supabase.removeChannel(channel);
-      };
-    }
-  }, [tab, user]);
+  }, [tab]);
 
   async function load() {
     setLoading(true);
@@ -358,7 +326,7 @@ export default function VendorDashboard() {
                           </button>
                         </div>
                         <p className="text-xs text-gray-400">
-                          Enter customer's pickup code to complete
+                          Enter customer&apos;s pickup code to complete
                         </p>
                       </div>
                     )}

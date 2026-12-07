@@ -9,13 +9,14 @@ import {
   Utensils,
   DollarSign,
   Clock,
-  Image,
+  Image as ImageIcon,
   Sparkles,
   Gift,
   AlertTriangle,
   Package,
   Calendar,
   Tag,
+  Zap,
 } from "lucide-react";
 
 const listingTypes = [
@@ -68,6 +69,9 @@ export default function NewListingPage() {
     boxValue: "",
     expiryDate: "",
     brand: "",
+    dynamicPricingEnabled: false,
+    minimumPrice: "",
+    priceDropThresholdHours: "2",
   });
 
   const isSurprise = form.listingType === "SURPRISE_BOX";
@@ -120,6 +124,9 @@ export default function NewListingPage() {
           ? new Date(form.expiryDate).toISOString()
           : null,
         brand: isNearExpiry ? form.brand : null,
+        dynamicPricingEnabled: form.dynamicPricingEnabled || false,
+        minimumPrice: form.dynamicPricingEnabled && form.minimumPrice ? parseFloat(form.minimumPrice) : null,
+        priceDropThresholdHours: form.dynamicPricingEnabled && form.priceDropThresholdHours ? parseInt(form.priceDropThresholdHours) : null,
       });
       toast.success("Listing created!");
       router.push("/vendor/dashboard");
@@ -226,7 +233,7 @@ export default function NewListingPage() {
                   Image URL
                 </label>
                 <div className="relative">
-                  <Image className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <ImageIcon className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                   <input
                     className="input !pl-11"
                     placeholder="https://..."
@@ -431,6 +438,65 @@ export default function NewListingPage() {
                   />
                 </div>
               </div>
+            </div>
+
+            {/* Dynamic Pricing section */}
+            <div className="border-t border-gray-100 pt-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-gray-800 flex items-center gap-2 text-sm uppercase tracking-wider">
+                  <Zap className="w-4 h-4 text-blue-500" /> Dynamic Pricing
+                </h3>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.dynamicPricingEnabled}
+                    onChange={(e) =>
+                      setForm({ ...form, dynamicPricingEnabled: e.target.checked })
+                    }
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-gray-200 peer-focus:ring-4 peer-focus:ring-blue-300/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                </label>
+              </div>
+              <p className="text-xs text-gray-400">
+                Automatically reduce the price as the pickup window nears its end to maximize sales.
+              </p>
+              {form.dynamicPricingEnabled && (
+                <div className="grid grid-cols-2 gap-4 animate-fade-in-up" style={{ animationDuration: "0.2s" }}>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Floor Price (₹) *
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      required
+                      className="input"
+                      placeholder="e.g. 50"
+                      value={form.minimumPrice}
+                      onChange={(e) =>
+                        setForm({ ...form, minimumPrice: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Hours Before Drop
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="24"
+                      className="input"
+                      placeholder="2"
+                      value={form.priceDropThresholdHours}
+                      onChange={(e) =>
+                        setForm({ ...form, priceDropThresholdHours: e.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <button

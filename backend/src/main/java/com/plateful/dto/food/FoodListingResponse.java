@@ -36,4 +36,5 @@ public class FoodListingResponse {
     private Instant expiryDate;
     private String brand;
     private String vendorType;
+    private Boolean dynamicPricingEnabled;
 }

@@ -178,7 +178,7 @@ export default function ProfilePage() {
                 Distance
               </h3>
               <p className="text-xs text-gray-400 mb-4">
-                Set the maximum radius for "Near Me" food search results.
+                Set the maximum radius for &quot;Near Me&quot; food search results.
               </p>
 
               <div className="flex flex-wrap gap-2">

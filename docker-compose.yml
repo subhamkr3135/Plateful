@@ -8,13 +8,12 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: plateful
-      POSTGRES_PASSWORD: plateful_secret
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in your environment}
       POSTGRES_DB: plateful
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./database/seed.sql:/docker-entrypoint-initdb.d/seed.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U plateful"]
       interval: 5s
@@ -30,11 +29,11 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/plateful
       SPRING_DATASOURCE_USERNAME: plateful
-      SPRING_DATASOURCE_PASSWORD: plateful_secret
-      JWT_SECRET: plateful-super-secret-key-must-be-at-least-256-bits-long-for-hs256
+      SPRING_DATASOURCE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in your environment}
+      JWT_SECRET: ${JWT_SECRET:?Set a random JWT_SECRET of at least 32 bytes}
       JWT_EXPIRATION: 86400000
-      RAZORPAY_KEY_ID: rzp_test_XXXXXXXXXXXXXXX
-      RAZORPAY_KEY_SECRET: your_razorpay_test_secret
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:?Set RAZORPAY_KEY_ID in your environment}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:?Set RAZORPAY_KEY_SECRET in your environment}
     depends_on:
       db:
         condition: service_healthy

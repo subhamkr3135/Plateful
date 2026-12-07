@@ -57,6 +57,11 @@ public class FoodListingService {
     public FoodListingResponse getListingById(UUID id) {
         FoodListing listing = foodListingRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Listing not found"));
+        if (!listing.getIsActive()
+                || listing.getPickupEndTime().isBefore(Instant.now())
+                || listing.getQuantitySold() >= listing.getQuantityAvailable()) {
+            throw new IllegalArgumentException("Listing is not available");
+        }
         return toResponse(listing, null);
     }
 
@@ -64,6 +69,9 @@ public class FoodListingService {
     public FoodListingResponse createListing(UUID userId, CreateListingRequest request) {
         Vendor vendor = vendorRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Vendor profile not found"));
+        if (!vendor.getVerified()) {
+            throw new SecurityException("Vendor must be verified before creating listings");
+        }
 
         // Validate pickup window — end time must be strictly after start time
         if (request.getPickupStartTime() != null && request.getPickupEndTime() != null
@@ -72,6 +80,20 @@ public class FoodListingService {
         }
 
         String type = request.getListingType() != null ? request.getListingType() : "REGULAR";
+        if (!List.of("REGULAR", "SURPRISE_BOX", "NEAR_EXPIRY").contains(type)) {
+            throw new IllegalArgumentException("Invalid listing type");
+        }
+
+        if (request.getDynamicPricingEnabled() != null && request.getDynamicPricingEnabled()) {
+            if (request.getMinimumPrice() == null
+                    || request.getMinimumPrice().compareTo(BigDecimal.ZERO) <= 0
+                    || request.getMinimumPrice().compareTo(request.getOriginalPrice()) > 0) {
+                throw new IllegalArgumentException("Minimum price must be positive and no greater than original price");
+            }
+            if (request.getPriceDropThresholdHours() != null && request.getPriceDropThresholdHours() < 1) {
+                throw new IllegalArgumentException("Price drop threshold must be at least 1 hour");
+            }
+        }
 
         BigDecimal sellingPrice = request.getOriginalPrice()
                 .multiply(BigDecimal.valueOf(100 - request.getDiscountPercent()))
@@ -93,6 +115,9 @@ public class FoodListingService {
                 .boxValue(request.getBoxValue())
                 .expiryDate(request.getExpiryDate())
                 .brand(request.getBrand())
+                .dynamicPricingEnabled(request.getDynamicPricingEnabled() != null && request.getDynamicPricingEnabled())
+                .minimumPrice(request.getMinimumPrice())
+                .priceDropThresholdHours(request.getPriceDropThresholdHours() != null ? request.getPriceDropThresholdHours() : 2)
                 .build();
 
         listing = foodListingRepository.save(listing);
@@ -160,6 +185,7 @@ public class FoodListingService {
                 .expiryDate(f.getExpiryDate())
                 .brand(f.getBrand())
                 .vendorType(v.getVendorType())
+                .dynamicPricingEnabled(f.getDynamicPricingEnabled())
                 .build();
     }
 

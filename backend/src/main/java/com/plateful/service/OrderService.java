@@ -15,18 +15,23 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.security.SecureRandom;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 @RequiredArgsConstructor
 public class OrderService {
 
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
     private final OrderRepository orderRepository;
     private final FoodListingRepository foodListingRepository;
     private final UserRepository userRepository;
     private final ImpactService impactService;
+    private final NotificationService notificationService;
+    private final PaymentService paymentService;
 
     @Transactional
     public OrderResponse createOrder(UUID userId, CreateOrderRequest request) {
@@ -41,6 +46,12 @@ public class OrderService {
         if (!listing.getIsActive()) {
             throw new IllegalArgumentException("Listing is no longer active");
         }
+        if (!listing.getVendor().getVerified()) {
+            throw new IllegalArgumentException("Vendor is not verified");
+        }
+        if (!listing.getPickupEndTime().isAfter(Instant.now())) {
+            throw new IllegalArgumentException("Pickup window has ended");
+        }
 
         int available = listing.getQuantityAvailable() - listing.getQuantitySold();
         if (request.getQuantity() > available) {
@@ -49,7 +60,10 @@ public class OrderService {
 
         BigDecimal totalAmount = listing.getSellingPrice().multiply(BigDecimal.valueOf(request.getQuantity()));
 
-        String pickupCode = String.format("%06d", ThreadLocalRandom.current().nextInt(0, 999999));
+        String pickupCode = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
+
+        // Create a Razorpay order for payment
+        String razorpayOrderId = paymentService.createRazorpayOrder(totalAmount);
 
         Order order = Order.builder()
                 .user(user)
@@ -59,9 +73,9 @@ public class OrderService {
                 .unitPrice(listing.getSellingPrice())
                 .totalAmount(totalAmount)
                 .pickupCode(pickupCode)
-                .orderStatus(OrderStatus.CONFIRMED) // Dummy payment setup
-                .paymentStatus(PaymentStatus.PAID)
-                .paymentId("dummy_txn_" + System.currentTimeMillis())
+                .orderStatus(OrderStatus.PENDING)
+                .paymentStatus(PaymentStatus.PENDING)
+                .razorpayOrderId(razorpayOrderId)
                 .build();
 
         order = orderRepository.save(order);
@@ -70,14 +84,21 @@ public class OrderService {
         listing.setQuantitySold(listing.getQuantitySold() + request.getQuantity());
         foodListingRepository.save(listing);
 
-        return toResponse(order);
+        // Notify vendor about the new order
+        notificationService.createNotification(
+                listing.getVendor().getUser().getId(),
+                "New Order Received",
+                "You have a new order for " + listing.getFoodName() + " (Qty: " + request.getQuantity() + ")"
+        );
+
+        return toCustomerResponse(order);
     }
 
     @Transactional(readOnly = true)
     public List<OrderResponse> getCustomerOrders(UUID userId) {
         return orderRepository.findByUserIdWithDetails(userId)
                 .stream()
-                .map(this::toResponse)
+                .map(this::toCustomerResponse)
                 .toList();
     }
 
@@ -106,42 +127,41 @@ public class OrderService {
     }
 
     @Transactional
-    public OrderResponse confirmPayment(UUID orderId, String paymentId, String razorpayOrderId, String signature) {
-        Order order = orderRepository.findByIdWithDetails(orderId)
+    public OrderResponse confirmPayment(
+            UUID orderId,
+            UUID userId,
+            String paymentId,
+            String razorpayOrderId,
+            String signature) {
+        Order order = orderRepository.findByIdWithDetailsForUpdate(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+
+        if (!order.getUser().getId().equals(userId)) {
+            throw new SecurityException("Not authorized to confirm payment for this order");
+        }
+        if (order.getOrderStatus() != OrderStatus.PENDING
+                || order.getPaymentStatus() != PaymentStatus.PENDING) {
+            throw new IllegalArgumentException("Order is not awaiting payment");
+        }
+        if (order.getRazorpayOrderId() == null
+                || !order.getRazorpayOrderId().equals(razorpayOrderId)) {
+            throw new IllegalArgumentException("Payment order does not match");
+        }
+
+        paymentService.verifyPaymentSignature(razorpayOrderId, paymentId, signature);
 
         order.setPaymentStatus(PaymentStatus.PAID);
         order.setOrderStatus(OrderStatus.CONFIRMED);
         order.setPaymentId(paymentId);
-        order.setRazorpayOrderId(razorpayOrderId);
         order.setRazorpaySignature(signature);
 
         order = orderRepository.save(order);
-        return toResponse(order);
-    }
-
-    @Transactional
-    public OrderResponse completeOrder(UUID orderId, UUID vendorId) {
-        Order order = orderRepository.findByIdWithDetails(orderId)
-                .orElseThrow(() -> new IllegalArgumentException("Order not found"));
-
-        // IDOR protection: ensure the completing vendor owns this order
-        if (!order.getVendor().getId().equals(vendorId)) {
-            throw new SecurityException("Not authorized to complete this order");
-        }
-
-        order.setOrderStatus(OrderStatus.COMPLETED);
-        order = orderRepository.save(order);
-
-        // Update impact metrics
-        impactService.recordCompletion(order.getQuantity(), order.getTotalAmount());
-
-        return toResponse(order);
+        return toCustomerResponse(order);
     }
 
     @Transactional
     public OrderResponse verifyPickupAndComplete(UUID orderId, String pickupCode, UUID vendorId) {
-        Order order = orderRepository.findByIdWithDetails(orderId)
+        Order order = orderRepository.findByIdWithDetailsForUpdate(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
 
         // IDOR protection: ensure the verifying vendor owns this order
@@ -163,12 +183,19 @@ public class OrderService {
         // Update impact metrics
         impactService.recordCompletion(order.getQuantity(), order.getTotalAmount());
 
+        // Notify customer that their order is complete
+        notificationService.createNotification(
+                order.getUser().getId(),
+                "Pickup Verified",
+                "Your order for " + order.getListing().getFoodName() + " has been verified and completed!"
+        );
+
         return toResponse(order);
     }
 
     @Transactional
     public OrderResponse cancelOrder(UUID orderId, UUID userId) {
-        Order order = orderRepository.findByIdWithDetails(orderId)
+        Order order = orderRepository.findByIdWithDetailsForUpdate(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
 
         // IDOR protection: ensure only the customer who placed the order can cancel it
@@ -176,22 +203,29 @@ public class OrderService {
             throw new SecurityException("Not authorized to cancel this order");
         }
 
-        if (order.getOrderStatus() == OrderStatus.COMPLETED) {
-            throw new IllegalArgumentException("Cannot cancel a completed order");
+        if (order.getOrderStatus() != OrderStatus.PENDING
+                || order.getPaymentStatus() != PaymentStatus.PENDING) {
+            throw new IllegalArgumentException("Only unpaid pending orders can be cancelled");
         }
 
         order.setOrderStatus(OrderStatus.CANCELLED);
-        if (order.getPaymentStatus() == PaymentStatus.PAID) {
-            order.setPaymentStatus(PaymentStatus.REFUNDED);
-        }
 
-        // Restore stock
-        FoodListing listing = order.getListing();
+        // Lock the listing before restoring stock to avoid lost updates.
+        FoodListing listing = foodListingRepository.findByIdForUpdate(order.getListing().getId())
+                .orElseThrow(() -> new IllegalArgumentException("Listing not found"));
         listing.setQuantitySold(listing.getQuantitySold() - order.getQuantity());
         foodListingRepository.save(listing);
 
         order = orderRepository.save(order);
-        return toResponse(order);
+
+        // Notify vendor about the cancellation
+        notificationService.createNotification(
+                order.getVendor().getUser().getId(),
+                "Order Cancelled",
+                "An order for " + listing.getFoodName() + " (Qty: " + order.getQuantity() + ") was cancelled."
+        );
+
+        return toCustomerResponse(order);
     }
 
     private OrderResponse toResponse(Order o) {
@@ -208,11 +242,17 @@ public class OrderService {
                 .totalAmount(o.getTotalAmount())
                 .paymentStatus(o.getPaymentStatus().name())
                 .orderStatus(o.getOrderStatus().name())
-                .razorpayOrderId(o.getRazorpayOrderId())
-                .pickupCode(o.getPickupCode())
                 .pickupStartTime(listing.getPickupStartTime())
                 .pickupEndTime(listing.getPickupEndTime())
                 .createdAt(o.getCreatedAt())
                 .build();
+    }
+
+    private OrderResponse toCustomerResponse(Order order) {
+        OrderResponse response = toResponse(order);
+        response.setRazorpayOrderId(order.getRazorpayOrderId());
+        response.setRazorpayKeyId(paymentService.getRazorpayKeyId());
+        response.setPickupCode(order.getPickupCode());
+        return response;
     }
 }

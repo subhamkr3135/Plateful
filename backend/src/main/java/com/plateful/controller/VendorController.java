@@ -71,16 +71,6 @@ public class VendorController {
         return ResponseEntity.ok(orderService.getVendorOrders(vendor.getId()));
     }
 
-    /** Vendor — mark order as completed (customer picked up) */
-    @PatchMapping("/orders/{id}/complete")
-    public ResponseEntity<OrderResponse> completeOrder(
-            @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable UUID id) {
-        Vendor vendor = vendorRepository.findByUserId(principal.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Vendor profile not found"));
-        return ResponseEntity.ok(orderService.completeOrder(id, vendor.getId()));
-    }
-
     /** Vendor — verify pickup code and complete order */
     @PatchMapping("/orders/{id}/verify-pickup")
     public ResponseEntity<OrderResponse> verifyPickup(

@@ -1,7 +1,9 @@
 package com.plateful.repository;
 
 import com.plateful.model.entity.Order;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -20,6 +22,11 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     /** Find an order by ID with all associations eagerly fetched */
     @Query("SELECT o FROM Order o JOIN FETCH o.listing l JOIN FETCH o.vendor v JOIN FETCH o.user u WHERE o.id = :orderId")
     Optional<Order> findByIdWithDetails(@Param("orderId") UUID orderId);
+
+    /** Lock an order while applying a payment or status transition. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o JOIN FETCH o.listing l JOIN FETCH o.vendor v JOIN FETCH o.user u WHERE o.id = :orderId")
+    Optional<Order> findByIdWithDetailsForUpdate(@Param("orderId") UUID orderId);
 
     /** Admin — all orders across all vendors, associations eagerly fetched */
     @Query("SELECT o FROM Order o JOIN FETCH o.listing l JOIN FETCH o.vendor v JOIN FETCH o.user u ORDER BY o.createdAt DESC")

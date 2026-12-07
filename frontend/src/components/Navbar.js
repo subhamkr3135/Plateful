@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { useRouter, usePathname } from "next/navigation";
 import { Menu, X, Leaf, User, LogOut, ChevronDown } from "lucide-react";
+import NotificationBell from "@/components/NotificationBell";
 import { useState, useEffect } from "react";
 
 export default function Navbar() {
@@ -97,6 +98,7 @@ export default function Navbar() {
 
             {user ? (
               <div className="flex items-center gap-2">
+                <NotificationBell />
                 <Link
                   href="/profile"
                   className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-50 hover:bg-gray-100 transition-all duration-200 group"

@@ -76,6 +76,9 @@ Ensure you have the following installed on your machine:
     DATABASE_URL=jdbc:postgresql://<host>:<port>/postgres?sslmode=require
     DATABASE_USERNAME=<username>
     DATABASE_PASSWORD=<password>
+    JWT_SECRET=<random-secret-at-least-32-bytes>
+    RAZORPAY_KEY_ID=<razorpay-key-id>
+    RAZORPAY_KEY_SECRET=<razorpay-key-secret>
     ```
 3.  Run the Spring Boot application:
     ```bash
@@ -91,8 +94,6 @@ Ensure you have the following installed on your machine:
 2.  Create a `.env.local` file and add the backend API URL:
     ```env
     NEXT_PUBLIC_API_URL=http://localhost:8080/api
-    NEXT_PUBLIC_SUPABASE_URL=https://your-supabase-url.supabase.co
-    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
     ```
 3.  Install dependencies and start the development server:
     ```bash

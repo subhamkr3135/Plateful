@@ -62,10 +62,6 @@ export async function getVendorOrders() {
   return request("/vendor/orders");
 }
 
-export async function completeOrder(orderId) {
-  return request(`/vendor/orders/${orderId}/complete`, { method: "PATCH" });
-}
-
 export async function verifyPickup(orderId, pickupCode) {
   return request(`/vendor/orders/${orderId}/verify-pickup`, {
     method: "PATCH",
@@ -126,4 +122,30 @@ export async function getProfile() {
 
 export async function updateProfile(body) {
   return request("/users/me", { method: "PUT", body: JSON.stringify(body) });
+}
+
+// ─── Notifications ───────────────────────────────
+export async function getNotifications() {
+  return request("/notifications");
+}
+
+export async function getUnreadCount() {
+  return request("/notifications/unread-count");
+}
+
+export async function markNotificationRead(id) {
+  return request(`/notifications/${id}/read`, { method: "PATCH" });
+}
+
+export async function markAllNotificationsRead() {
+  return request("/notifications/read-all", { method: "PATCH" });
+}
+
+// ─── Ratings ─────────────────────────────────────
+export async function submitRating(body) {
+  return request("/ratings", { method: "POST", body: JSON.stringify(body) });
+}
+
+export async function getVendorRatings(vendorId) {
+  return request(`/ratings/vendor/${vendorId}`);
 }

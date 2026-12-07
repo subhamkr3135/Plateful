@@ -22,6 +22,7 @@ public class OrderResponse {
     private String paymentStatus;
     private String orderStatus;
     private String razorpayOrderId;
+    private String razorpayKeyId;
     private String pickupCode;
     private Instant pickupStartTime;
     private Instant pickupEndTime;

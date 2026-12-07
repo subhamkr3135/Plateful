@@ -49,4 +49,13 @@ public class CreateListingRequest {
 
     /** Brand name for supermarket/store items */
     private String brand;
+
+    /** Whether to enable automatic price drops near pickup time */
+    private Boolean dynamicPricingEnabled;
+
+    /** The floor price for dynamic pricing */
+    private BigDecimal minimumPrice;
+
+    /** Hours before pickup end time to trigger the price drop */
+    private Integer priceDropThresholdHours;
 }

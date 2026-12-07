@@ -175,6 +175,17 @@ CREATE TABLE notifications (
 
 CREATE INDEX idx_notifications_user ON notifications(user_id, is_read);
 
+-- Application data is accessed through the authenticated backend, not directly
+-- from browser database clients. Table owners (the backend connection) bypass
+-- these policies; anonymous/authenticated API roles receive no direct rows.
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE vendors ENABLE ROW LEVEL SECURITY;
+ALTER TABLE food_listings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ratings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE impact_metrics ENABLE ROW LEVEL SECURITY;
+
 -- ──────────────────────────────────────────────────────────────
 -- HELPER FUNCTION: Update location geography from lat/lng
 -- ──────────────────────────────────────────────────────────────
@@ -249,4 +260,3 @@ WHERE order_status = 'COMPLETED'
 GROUP BY vendor_id, DATE_TRUNC('day', created_at);
 
 CREATE UNIQUE INDEX idx_vendor_analytics ON vendor_analytics (vendor_id, order_date);
-

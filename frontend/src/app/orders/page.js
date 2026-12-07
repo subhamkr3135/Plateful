@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { getMyOrders, cancelOrder } from "@/lib/api";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import RatingModal from "@/components/RatingModal";
 import toast from "react-hot-toast";
 import {
   Package,
@@ -12,6 +13,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import Link from "next/link";
+import { Star } from "lucide-react";
 
 const statusConfig = {
   PENDING: {
@@ -39,6 +41,8 @@ const statusConfig = {
 export default function OrdersPage() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [ratingOrder, setRatingOrder] = useState(null);
+  const [ratedOrders, setRatedOrders] = useState(new Set());
 
   useEffect(() => {
     loadOrders();
@@ -163,11 +167,37 @@ export default function OrdersPage() {
                         Cancel Order
                       </button>
                     )}
+                    {o.orderStatus === "COMPLETED" && !ratedOrders.has(o.id) && (
+                      <button
+                        onClick={() => setRatingOrder(o)}
+                        className="flex items-center gap-1.5 text-sm text-amber-600 hover:text-amber-700 hover:bg-amber-50 px-3 py-1.5 rounded-lg font-medium transition-all duration-200"
+                      >
+                        <Star className="w-4 h-4" /> Rate Order
+                      </button>
+                    )}
+                    {ratedOrders.has(o.id) && (
+                      <span className="flex items-center gap-1 text-xs text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg font-medium">
+                        <Star className="w-3.5 h-3.5 fill-emerald-500" /> Rated
+                      </span>
+                    )}
                   </div>
                 </div>
               );
             })}
           </div>
+        )}
+
+        {/* Rating Modal */}
+        {ratingOrder && (
+          <RatingModal
+            orderId={ratingOrder.id}
+            foodName={ratingOrder.foodName}
+            onClose={() => setRatingOrder(null)}
+            onRated={() => {
+              setRatedOrders((prev) => new Set(prev).add(ratingOrder.id));
+              setRatingOrder(null);
+            }}
+          />
         )}
       </div>
     </ProtectedRoute>
