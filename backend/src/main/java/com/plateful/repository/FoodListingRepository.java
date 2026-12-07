@@ -23,6 +23,7 @@ public interface FoodListingRepository extends JpaRepository<FoodListing, UUID> 
         SELECT f FROM FoodListing f
         JOIN FETCH f.vendor v
         WHERE f.isActive = true
+          AND v.verified = true
           AND f.quantityAvailable > f.quantitySold
           AND f.pickupEndTime > :now
         ORDER BY f.createdAt DESC
@@ -33,6 +34,7 @@ public interface FoodListingRepository extends JpaRepository<FoodListing, UUID> 
         SELECT f FROM FoodListing f
         JOIN FETCH f.vendor v
         WHERE f.isActive = true
+          AND v.verified = true
           AND f.quantityAvailable > f.quantitySold
           AND f.pickupEndTime > :now
           AND f.category = :category
@@ -54,6 +56,7 @@ public interface FoodListingRepository extends JpaRepository<FoodListing, UUID> 
         SELECT f FROM FoodListing f
         JOIN FETCH f.vendor v
         WHERE f.isActive = true
+          AND v.verified = true
           AND f.quantityAvailable > f.quantitySold
           AND f.pickupEndTime > :now
           AND f.listingType = :listingType

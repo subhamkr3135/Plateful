@@ -107,8 +107,7 @@ export default function VendorDashboard() {
   ];
 
   // Quick stats
-  const totalActive = listings.filter((l) => l.quantityAvailable > 0).length;
-  const pendingOrders = orders.filter((o) => o.orderStatus === "CONFIRMED").length;
+  const totalActive = listings.filter((l) => l.isActive !== false && l.quantityAvailable > 0).length;
 
   return (
     <ProtectedRoute roles={["ROLE_VENDOR"]}>
@@ -212,25 +211,40 @@ export default function VendorDashboard() {
             </div>
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {listings.map((l, i) => (
+              {listings.map((l, i) => {
+                const isInactive = l.isActive === false;
+                return (
                 <div
                   key={l.id}
-                  className="card p-5 animate-fade-in-up opacity-0 group"
+                  className={`card p-5 animate-fade-in-up opacity-0 group ${isInactive ? "opacity-60 bg-gray-50/70" : ""}`}
                   style={{ animationDelay: `${i * 0.05}s` }}
                 >
-                  <div className="flex justify-between items-start">
+                  <div className="flex justify-between items-start gap-2">
                     <div className="flex-1">
-                      <h3 className="font-bold text-gray-900">{l.foodName}</h3>
-                      <span className="text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded-md inline-block mt-1">
-                        {l.category}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-bold text-gray-900">{l.foodName}</h3>
+                        {isInactive && (
+                          <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-gray-200 text-gray-600">
+                            Inactive
+                          </span>
+                        )}
+                      </div>
+                      {l.category && (
+                        <span className="text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded-md inline-block mt-1">
+                          {l.category}
+                        </span>
+                      )}
                     </div>
-                    <button
-                      onClick={() => handleDelete(l.id)}
-                      className="p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all duration-200 opacity-0 group-hover:opacity-100"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {!isInactive && (
+                      <button
+                        onClick={() => handleDelete(l.id)}
+                        aria-label={`Deactivate ${l.foodName}`}
+                        title="Deactivate listing"
+                        className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all duration-200 opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                   <div className="mt-3 flex items-baseline gap-2">
                     <span className="text-xl font-bold text-brand-600">
@@ -249,7 +263,8 @@ export default function VendorDashboard() {
                     </span>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )
         ) : tab === "orders" ? (

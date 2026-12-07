@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
-import { getMyOrders, cancelOrder } from "@/lib/api";
+import { getMyOrders, cancelOrder, confirmPayment } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import RatingModal from "@/components/RatingModal";
 import toast from "react-hot-toast";
+import Script from "next/script";
 import {
   Package,
   Clock,
@@ -11,9 +13,11 @@ import {
   XCircle,
   ShoppingBag,
   ArrowRight,
+  MapPin,
+  CreditCard,
+  Star,
 } from "lucide-react";
 import Link from "next/link";
-import { Star } from "lucide-react";
 
 const statusConfig = {
   PENDING: {
@@ -39,6 +43,7 @@ const statusConfig = {
 };
 
 export default function OrdersPage() {
+  const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [ratingOrder, setRatingOrder] = useState(null);
@@ -51,12 +56,51 @@ export default function OrdersPage() {
   async function loadOrders() {
     setLoading(true);
     try {
-      setOrders(await getMyOrders());
+      const data = await getMyOrders();
+      setOrders(data);
+      const alreadyRated = new Set(data.filter((o) => o.hasRated).map((o) => o.id));
+      setRatedOrders(alreadyRated);
     } catch {
       toast.error("Failed to load orders");
     } finally {
       setLoading(false);
     }
+  }
+
+  function handlePayNow(order) {
+    if (!window.Razorpay) {
+      toast.error("Payment gateway is still loading. Please try again in a moment.");
+      return;
+    }
+    const options = {
+      key: order.razorpayKeyId,
+      amount: Math.round(Number(order.totalAmount) * 100),
+      currency: "INR",
+      name: "Plateful",
+      description: `Order: ${order.foodName}`,
+      order_id: order.razorpayOrderId,
+      handler: async function (response) {
+        try {
+          const confirmed = await confirmPayment(order.id, {
+            paymentId: response.razorpay_payment_id,
+            razorpayOrderId: response.razorpay_order_id,
+            signature: response.razorpay_signature,
+          });
+          toast.success(`Payment confirmed! Pickup code: ${confirmed.pickupCode}`);
+          loadOrders();
+        } catch (err) {
+          toast.error(err.message || "Payment verification failed");
+        }
+      },
+      prefill: {
+        name: user?.name || "",
+        email: user?.email || "",
+      },
+      theme: { color: "#16a34a" },
+    };
+    const rzp = new window.Razorpay(options);
+    rzp.on("payment.failed", () => toast.error("Payment failed. Please try again."));
+    rzp.open();
   }
 
   async function handleCancel(id) {
@@ -114,7 +158,12 @@ export default function OrdersPage() {
                           {status.icon} {o.orderStatus}
                         </span>
                       </div>
-                      <p className="text-sm text-gray-500">{o.vendorName}</p>
+                      <p className="text-sm text-gray-500">{o.restaurantName}</p>
+                      {o.vendorAddress && (
+                        <p className="text-xs text-gray-400 flex items-center gap-1 mt-0.5">
+                          <MapPin className="w-3 h-3 flex-shrink-0" /> {o.vendorAddress}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -143,7 +192,7 @@ export default function OrdersPage() {
                         {o.paymentStatus}
                       </span>
                     </div>
-                    {o.pickupCode && (
+                    {o.pickupCode && (o.orderStatus === "CONFIRMED" || o.orderStatus === "COMPLETED") && (
                       <div className="bg-brand-50 rounded-xl p-3 border border-brand-100">
                         <span className="text-xs text-brand-500 block mb-0.5">
                           Pickup Code
@@ -155,31 +204,41 @@ export default function OrdersPage() {
                     )}
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs text-gray-400">
                       {new Date(o.createdAt).toLocaleString()}
                     </span>
-                    {o.orderStatus === "PENDING" && (
-                      <button
-                        onClick={() => handleCancel(o.id)}
-                        className="text-sm text-red-500 hover:text-red-700 hover:bg-red-50 px-3 py-1.5 rounded-lg font-medium transition-all duration-200"
-                      >
-                        Cancel Order
-                      </button>
-                    )}
-                    {o.orderStatus === "COMPLETED" && !ratedOrders.has(o.id) && (
-                      <button
-                        onClick={() => setRatingOrder(o)}
-                        className="flex items-center gap-1.5 text-sm text-amber-600 hover:text-amber-700 hover:bg-amber-50 px-3 py-1.5 rounded-lg font-medium transition-all duration-200"
-                      >
-                        <Star className="w-4 h-4" /> Rate Order
-                      </button>
-                    )}
-                    {ratedOrders.has(o.id) && (
-                      <span className="flex items-center gap-1 text-xs text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg font-medium">
-                        <Star className="w-3.5 h-3.5 fill-emerald-500" /> Rated
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {o.orderStatus === "PENDING" && o.paymentStatus === "PENDING" && o.razorpayOrderId && (
+                        <button
+                          onClick={() => handlePayNow(o)}
+                          className="flex items-center gap-1.5 text-sm bg-brand-600 text-white hover:bg-brand-700 px-3.5 py-1.5 rounded-lg font-medium transition-all duration-200 shadow-sm"
+                        >
+                          <CreditCard className="w-4 h-4" /> Complete Payment
+                        </button>
+                      )}
+                      {o.orderStatus === "PENDING" && (
+                        <button
+                          onClick={() => handleCancel(o.id)}
+                          className="text-sm text-red-500 hover:text-red-700 hover:bg-red-50 px-3 py-1.5 rounded-lg font-medium transition-all duration-200"
+                        >
+                          Cancel Order
+                        </button>
+                      )}
+                      {o.orderStatus === "COMPLETED" && !ratedOrders.has(o.id) && (
+                        <button
+                          onClick={() => setRatingOrder(o)}
+                          className="flex items-center gap-1.5 text-sm text-amber-600 hover:text-amber-700 hover:bg-amber-50 px-3 py-1.5 rounded-lg font-medium transition-all duration-200"
+                        >
+                          <Star className="w-4 h-4" /> Rate Order
+                        </button>
+                      )}
+                      {ratedOrders.has(o.id) && (
+                        <span className="flex items-center gap-1 text-xs text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg font-medium">
+                          <Star className="w-3.5 h-3.5 fill-emerald-500" /> Rated
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -199,6 +258,8 @@ export default function OrdersPage() {
             }}
           />
         )}
+
+        <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
       </div>
     </ProtectedRoute>
   );

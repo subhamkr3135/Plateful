@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { register as apiRegister } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -38,6 +38,14 @@ export default function RegisterPage() {
 
   const isVendor = form.role === "ROLE_VENDOR";
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("role")?.toUpperCase() === "VENDOR") {
+      setForm((f) => ({ ...f, role: "ROLE_VENDOR" }));
+    }
+  }, []);
+
   function detectLocation() {
     if (!navigator.geolocation) {
       toast.error("Geolocation is not supported by your browser");
@@ -65,6 +73,11 @@ export default function RegisterPage() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (isVendor && (!form.latitude || !form.longitude)) {
+      toast.error("Please detect or enter your store location so nearby customers can find you");
+      setLocationStatus("error");
+      return;
+    }
     setLoading(true);
     try {
       const body = {
@@ -201,9 +214,9 @@ export default function RegisterPage() {
                   <input
                     type="password"
                     required
-                    minLength={6}
+                    minLength={8}
                     className="input !pl-11"
-                    placeholder="Min. 6 characters"
+                    placeholder="Min. 8 characters"
                     value={form.password}
                     onChange={(e) =>
                       setForm({ ...form, password: e.target.value })

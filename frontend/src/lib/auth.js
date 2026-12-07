@@ -9,10 +9,20 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const stored = localStorage.getItem("user");
-    if (stored) {
+    const token = localStorage.getItem("token");
+    if (stored && token) {
       try { setUser(JSON.parse(stored)); } catch { /* ignore */ }
+    } else {
+      localStorage.removeItem("user");
+      localStorage.removeItem("token");
     }
     setLoading(false);
+
+    const handleUnauthorized = () => {
+      setUser(null);
+    };
+    window.addEventListener("auth:unauthorized", handleUnauthorized);
+    return () => window.removeEventListener("auth:unauthorized", handleUnauthorized);
   }, []);
 
   function saveUser(authResponse) {

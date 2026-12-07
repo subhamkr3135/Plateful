@@ -77,13 +77,16 @@ export default function NewListingPage() {
   const isSurprise = form.listingType === "SURPRISE_BOX";
   const isNearExpiry = form.listingType === "NEAR_EXPIRY";
 
-  const sellingPrice =
-    form.originalPrice && form.discountPercent
-      ? (
-          parseFloat(form.originalPrice) *
-          (1 - parseFloat(form.discountPercent) / 100)
-        ).toFixed(2)
-      : "";
+  const sellingPrice = isSurprise
+    ? form.originalPrice
+      ? parseFloat(form.originalPrice).toFixed(2)
+      : ""
+    : form.originalPrice && form.discountPercent !== ""
+    ? (
+        parseFloat(form.originalPrice) *
+        (1 - parseFloat(form.discountPercent) / 100)
+      ).toFixed(2)
+    : "";
 
   function timeToInstant(timeStr, referenceDate = new Date()) {
     if (!timeStr) return null;
@@ -95,26 +98,36 @@ export default function NewListingPage() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (!form.pickupStartTime || !form.pickupEndTime) {
+      toast.error("Please set both pickup start and end times");
+      return;
+    }
     setLoading(true);
     try {
-      // Build start/end as Date objects first so we can compare them
-      const startDate = timeToInstant(form.pickupStartTime);
-      let endDate = timeToInstant(form.pickupEndTime);
+      const now = new Date();
+      let startDate = timeToInstant(form.pickupStartTime, now);
+      let endDate = timeToInstant(form.pickupEndTime, now);
 
       if (startDate && endDate) {
-        // If end time is at or before start time it must span midnight — add one day
         if (endDate <= startDate) {
+          endDate = new Date(endDate.getTime() + 24 * 60 * 60 * 1000);
+        }
+        // If the entire pickup window already passed today, schedule for tomorrow
+        if (endDate <= now) {
+          startDate = new Date(startDate.getTime() + 24 * 60 * 60 * 1000);
           endDate = new Date(endDate.getTime() + 24 * 60 * 60 * 1000);
         }
       }
 
+      const finalDiscount = isSurprise ? 0 : parseInt(form.discountPercent || "0", 10);
+
       await createListing({
-        foodName: isSurprise ? "Surprise Box" : form.foodName,
+        foodName: isSurprise ? (form.foodName.trim() || "Surprise Box") : form.foodName.trim(),
         description: form.description,
         imageUrl: form.imageUrl || null,
         originalPrice: parseFloat(form.originalPrice),
-        discountPercent: parseFloat(form.discountPercent),
-        quantityAvailable: parseInt(form.quantityAvailable),
+        discountPercent: finalDiscount,
+        quantityAvailable: parseInt(form.quantityAvailable, 10),
         category: form.category,
         pickupStartTime: startDate ? startDate.toISOString() : null,
         pickupEndTime: endDate ? endDate.toISOString() : null,
@@ -126,7 +139,7 @@ export default function NewListingPage() {
         brand: isNearExpiry ? form.brand : null,
         dynamicPricingEnabled: form.dynamicPricingEnabled || false,
         minimumPrice: form.dynamicPricingEnabled && form.minimumPrice ? parseFloat(form.minimumPrice) : null,
-        priceDropThresholdHours: form.dynamicPricingEnabled && form.priceDropThresholdHours ? parseInt(form.priceDropThresholdHours) : null,
+        priceDropThresholdHours: form.dynamicPricingEnabled && form.priceDropThresholdHours ? parseInt(form.priceDropThresholdHours, 10) : null,
       });
       toast.success("Listing created!");
       router.push("/vendor/dashboard");
@@ -360,7 +373,7 @@ export default function NewListingPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-4">
+              <div className={`grid ${isSurprise ? "grid-cols-2" : "grid-cols-3"} gap-4`}>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">
                     {isSurprise ? "Box Price (₹) *" : "Original (₹) *"}
@@ -368,6 +381,7 @@ export default function NewListingPage() {
                   <input
                     type="number"
                     step="0.01"
+                    min="1"
                     required
                     className="input"
                     placeholder={isSurprise ? "199" : "200"}
@@ -377,23 +391,25 @@ export default function NewListingPage() {
                     }
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                    Discount % *
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    required
-                    className="input"
-                    placeholder="30"
-                    value={form.discountPercent}
-                    onChange={(e) =>
-                      setForm({ ...form, discountPercent: e.target.value })
-                    }
-                  />
-                </div>
+                {!isSurprise && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Discount % *
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="99"
+                      required
+                      className="input"
+                      placeholder="30"
+                      value={form.discountPercent}
+                      onChange={(e) =>
+                        setForm({ ...form, discountPercent: e.target.value })
+                      }
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">
                     Selling Price
@@ -413,10 +429,11 @@ export default function NewListingPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                    Start Time
+                    Start Time *
                   </label>
                   <input
                     type="time"
+                    required
                     className="input"
                     value={form.pickupStartTime}
                     onChange={(e) =>
@@ -426,10 +443,11 @@ export default function NewListingPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                    End Time
+                    End Time *
                   </label>
                   <input
                     type="time"
+                    required
                     className="input"
                     value={form.pickupEndTime}
                     onChange={(e) =>

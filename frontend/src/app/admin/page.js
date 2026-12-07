@@ -19,14 +19,18 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    load();
-  }, [tab]);
+    loadAll();
+  }, []);
 
-  async function load() {
+  async function loadAll() {
     setLoading(true);
     try {
-      if (tab === "vendors") setVendors(await getAllVendors());
-      else setOrders(await getAllOrders());
+      const [vendorData, orderData] = await Promise.all([
+        getAllVendors(),
+        getAllOrders(),
+      ]);
+      setVendors(vendorData);
+      setOrders(orderData);
     } catch {
       toast.error("Failed to load data");
     } finally {
@@ -38,7 +42,7 @@ export default function AdminPage() {
     try {
       await verifyVendor(id);
       toast.success("Vendor verified!");
-      load();
+      loadAll();
     } catch (err) {
       toast.error(err.message || "Verification failed");
     }

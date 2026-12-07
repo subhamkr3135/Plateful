@@ -14,7 +14,16 @@ async function request(endpoint, options = {}) {
 
   const res = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw { status: res.status, message: data?.message || res.statusText };
+  if (!res.ok) {
+    if (res.status === 401 && token && typeof window !== "undefined") {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      window.dispatchEvent(new Event("auth:unauthorized"));
+    }
+    const err = new Error(data?.message || res.statusText || "Request failed");
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
 

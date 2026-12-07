@@ -20,23 +20,21 @@ export default function MapView({ listings = [], userLat, userLng, radiusKm = 5 
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersRef = useRef([]);
+  const userLayersRef = useRef([]);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Initialize map
+  // Initialize map once
   useEffect(() => {
     if (!mounted || !mapRef.current) return;
-    if (mapInstanceRef.current) return; // already initialized
-
-    const center = userLat && userLng ? [userLat, userLng] : [20.5937, 78.9629]; // Default: India center
-    const zoom = userLat && userLng ? 13 : 5;
+    if (mapInstanceRef.current) return;
 
     const map = L.map(mapRef.current, {
-      center,
-      zoom,
+      center: [20.5937, 78.9629], // Default: India center
+      zoom: 5,
       zoomControl: true,
       scrollWheelZoom: true,
     });
@@ -46,29 +44,6 @@ export default function MapView({ listings = [], userLat, userLng, radiusKm = 5 
       maxZoom: 19,
     }).addTo(map);
 
-    // User location marker
-    if (userLat && userLng) {
-      const userIcon = L.divIcon({
-        className: "",
-        html: `<div style="width:16px;height:16px;background:#3b82f6;border:3px solid white;border-radius:50%;box-shadow:0 0 0 4px rgba(59,130,246,0.3),0 2px 8px rgba(0,0,0,0.2);"></div>`,
-        iconSize: [16, 16],
-        iconAnchor: [8, 8],
-      });
-      L.marker([userLat, userLng], { icon: userIcon })
-        .addTo(map)
-        .bindPopup("<b>You are here</b>");
-
-      // Radius circle
-      L.circle([userLat, userLng], {
-        radius: radiusKm * 1000,
-        color: "#3b82f6",
-        fillColor: "#3b82f6",
-        fillOpacity: 0.06,
-        weight: 1.5,
-        dashArray: "6 4",
-      }).addTo(map);
-    }
-
     mapInstanceRef.current = map;
 
     return () => {
@@ -76,6 +51,38 @@ export default function MapView({ listings = [], userLat, userLng, radiusKm = 5 
       mapInstanceRef.current = null;
     };
   }, [mounted]);
+
+  // Reactively update user location marker & radius circle
+  useEffect(() => {
+    if (!mapInstanceRef.current || !mounted) return;
+    const map = mapInstanceRef.current;
+
+    userLayersRef.current.forEach((layer) => map.removeLayer(layer));
+    userLayersRef.current = [];
+
+    if (userLat != null && userLng != null) {
+      const userIcon = L.divIcon({
+        className: "",
+        html: `<div style="width:16px;height:16px;background:#3b82f6;border:3px solid white;border-radius:50%;box-shadow:0 0 0 4px rgba(59,130,246,0.3),0 2px 8px rgba(0,0,0,0.2);"></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8],
+      });
+      const userMarker = L.marker([userLat, userLng], { icon: userIcon })
+        .addTo(map)
+        .bindPopup("You are here");
+
+      const radiusCircle = L.circle([userLat, userLng], {
+        radius: radiusKm * 1000,
+        color: "#3b82f6",
+        fillColor: "#3b82f6",
+        fillOpacity: 0.06,
+        weight: 1.5,
+        dashArray: "6 4",
+      }).addTo(map);
+
+      userLayersRef.current = [userMarker, radiusCircle];
+    }
+  }, [userLat, userLng, radiusKm, mounted]);
 
   // Update markers when listings change
   useEffect(() => {
@@ -116,27 +123,63 @@ export default function MapView({ listings = [], userLat, userLng, radiusKm = 5 
         popupAnchor: [0, -34],
       });
 
-      const available = listing.quantityAvailable - (listing.quantitySold || 0);
+      const available = Math.max(listing.quantityAvailable || 0, 0);
       const distanceText = listing.distanceKm != null ? `${listing.distanceKm.toFixed(1)} km away` : "";
 
-      const popupContent = `
-        <div style="min-width:180px;font-family:system-ui,-apple-system,sans-serif;">
-          <h4 style="margin:0 0 4px;font-size:14px;font-weight:700;color:#111827;">${listing.foodName}</h4>
-          <p style="margin:0 0 6px;font-size:12px;color:#6b7280;">${listing.restaurantName || ""}</p>
-          <div style="display:flex;align-items:baseline;gap:6px;margin-bottom:6px;">
-            <span style="font-size:16px;font-weight:700;color:${markerColor};">₹${listing.sellingPrice}</span>
-            ${listing.discountPercent > 0 ? `<span style="font-size:11px;color:#9ca3af;text-decoration:line-through;">₹${listing.originalPrice}</span>` : ""}
-          </div>
-          <div style="display:flex;gap:8px;font-size:11px;color:#9ca3af;">
-            <span>${available} left</span>
-            ${distanceText ? `<span>• ${distanceText}</span>` : ""}
-          </div>
-        </div>
-      `;
+      // Build popup DOM safely via textContent to prevent Stored XSS
+      const popupEl = document.createElement("div");
+      popupEl.style.minWidth = "180px";
+      popupEl.style.fontFamily = "system-ui,-apple-system,sans-serif";
+
+      const titleEl = document.createElement("h4");
+      titleEl.style.cssText = "margin:0 0 4px;font-size:14px;font-weight:700;color:#111827;";
+      titleEl.textContent = listing.foodName || "Food Item";
+      popupEl.appendChild(titleEl);
+
+      if (listing.restaurantName) {
+        const vendorEl = document.createElement("p");
+        vendorEl.style.cssText = "margin:0 0 4px;font-size:12px;color:#6b7280;";
+        vendorEl.textContent = listing.restaurantName;
+        popupEl.appendChild(vendorEl);
+      }
+
+      if (listing.vendorAddress) {
+        const addrEl = document.createElement("p");
+        addrEl.style.cssText = "margin:0 0 6px;font-size:11px;color:#9ca3af;";
+        addrEl.textContent = listing.vendorAddress;
+        popupEl.appendChild(addrEl);
+      }
+
+      const priceRow = document.createElement("div");
+      priceRow.style.cssText = "display:flex;align-items:baseline;gap:6px;margin-bottom:6px;";
+      const sellEl = document.createElement("span");
+      sellEl.style.cssText = `font-size:16px;font-weight:700;color:${markerColor};`;
+      sellEl.textContent = `₹${listing.sellingPrice}`;
+      priceRow.appendChild(sellEl);
+
+      if (listing.discountPercent > 0 && listing.originalPrice) {
+        const origEl = document.createElement("span");
+        origEl.style.cssText = "font-size:11px;color:#9ca3af;text-decoration:line-through;";
+        origEl.textContent = `₹${listing.originalPrice}`;
+        priceRow.appendChild(origEl);
+      }
+      popupEl.appendChild(priceRow);
+
+      const metaRow = document.createElement("div");
+      metaRow.style.cssText = "display:flex;gap:8px;font-size:11px;color:#9ca3af;";
+      const availEl = document.createElement("span");
+      availEl.textContent = `${available} left`;
+      metaRow.appendChild(availEl);
+      if (distanceText) {
+        const distEl = document.createElement("span");
+        distEl.textContent = `• ${distanceText}`;
+        metaRow.appendChild(distEl);
+      }
+      popupEl.appendChild(metaRow);
 
       const marker = L.marker([lat, lng], { icon: customIcon })
         .addTo(map)
-        .bindPopup(popupContent, {
+        .bindPopup(popupEl, {
           maxWidth: 250,
           className: "custom-popup",
         });
@@ -146,12 +189,14 @@ export default function MapView({ listings = [], userLat, userLng, radiusKm = 5 
 
     // Fit bounds if we have markers
     if (bounds.length > 0) {
-      if (userLat && userLng) {
+      if (userLat != null && userLng != null) {
         bounds.push([userLat, userLng]);
       }
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+    } else if (userLat != null && userLng != null) {
+      map.setView([userLat, userLng], 13);
     }
-  }, [listings, mounted]);
+  }, [listings, userLat, userLng, mounted]);
 
   if (!mounted) {
     return (

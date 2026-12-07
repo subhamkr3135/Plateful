@@ -8,6 +8,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -18,13 +20,17 @@ import java.util.List;
 public class FoodListingScheduler {
 
     private final FoodListingRepository foodListingRepository;
+    private final OrderService orderService;
 
     @Scheduled(fixedRate = 60000) // Run every minute
     @Transactional
     public void processFoodListings() {
         Instant now = Instant.now();
-        
-        // 1. Process Expiries
+
+        // 1. Release stock held by abandoned unpaid PENDING orders (>15 minutes old)
+        orderService.expireStalePendingOrders(now.minus(15, ChronoUnit.MINUTES));
+
+        // 2. Process Expiries
         List<FoodListing> expiredListings = foodListingRepository.findByIsActiveTrueAndPickupEndTimeBefore(now);
         if (!expiredListings.isEmpty()) {
             expiredListings.forEach(listing -> {
@@ -34,18 +40,29 @@ public class FoodListingScheduler {
             foodListingRepository.saveAll(expiredListings);
         }
 
-        // 2. Process Dynamic Pricing
+        // 3. Process Dynamic Pricing
         List<FoodListing> eligibleListings = foodListingRepository.findEligibleForDynamicPricing();
         List<FoodListing> listingsToUpdate = eligibleListings.stream()
                 .filter(listing -> {
+                    int thresholdHours = listing.getPriceDropThresholdHours() != null
+                            ? listing.getPriceDropThresholdHours()
+                            : 2;
                     Instant thresholdTime = listing.getPickupEndTime()
-                            .minus(listing.getPriceDropThresholdHours(), ChronoUnit.HOURS);
+                            .minus(thresholdHours, ChronoUnit.HOURS);
                     return now.isAfter(thresholdTime);
                 })
                 .peek(listing -> {
-                    log.info("Applying dynamic pricing to listing {}: dropping price from {} to {}", 
+                    log.info("Applying dynamic pricing to listing {}: dropping price from {} to {}",
                             listing.getId(), listing.getSellingPrice(), listing.getMinimumPrice());
                     listing.setSellingPrice(listing.getMinimumPrice());
+                    if (listing.getOriginalPrice() != null && listing.getOriginalPrice().compareTo(BigDecimal.ZERO) > 0) {
+                        int newDiscount = listing.getOriginalPrice()
+                                .subtract(listing.getMinimumPrice())
+                                .multiply(BigDecimal.valueOf(100))
+                                .divide(listing.getOriginalPrice(), 0, RoundingMode.HALF_UP)
+                                .intValue();
+                        listing.setDiscountPercent(Math.max(0, Math.min(99, newDiscount)));
+                    }
                 })
                 .toList();
 

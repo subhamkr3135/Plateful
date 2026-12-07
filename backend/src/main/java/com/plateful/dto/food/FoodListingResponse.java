@@ -13,6 +13,7 @@ public class FoodListingResponse {
     private UUID id;
     private UUID vendorId;
     private String restaurantName;
+    private String vendorAddress;
     private String vendorLogoUrl;
     private String foodName;
     private String description;
@@ -21,6 +22,8 @@ public class FoodListingResponse {
     private int discountPercent;
     private BigDecimal sellingPrice;
     private int quantityAvailable;
+    private int quantitySold;
+    private Boolean isActive;
     private String category;
     private Instant pickupStartTime;
     private Instant pickupEndTime;

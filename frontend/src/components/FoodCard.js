@@ -2,23 +2,33 @@
 import { useState } from "react";
 import { ShoppingBag, Clock, MapPin, Sparkles, Gift, AlertTriangle, Store, Minus, Plus, Star, Zap } from "lucide-react";
 
-export default function FoodCard({ listing, onOrder }) {
+export default function FoodCard({ listing, onOrder, ordering = false }) {
   const [qty, setQty] = useState(1);
+  const [imgError, setImgError] = useState(false);
   const discount = listing.discountPercent || 0;
   const isSurpriseBox = listing.listingType === "SURPRISE_BOX";
   const isNearExpiry = listing.listingType === "NEAR_EXPIRY";
-  const available = listing.quantityAvailable - (listing.quantitySold || 0);
-  const maxQty = Math.max(available, 0);
+  const maxQty = Math.max(listing.quantityAvailable || 0, 0);
 
   // Compute expiry countdown
   let expiryLabel = null;
+  let isUrgentExpiry = false;
   if (isNearExpiry && listing.expiryDate) {
     const diff = new Date(listing.expiryDate) - new Date();
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
     const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-    if (days > 0) expiryLabel = `${days}d ${hours}h left`;
-    else if (hours > 0) expiryLabel = `${hours}h left`;
-    else expiryLabel = "Expiring now!";
+    if (diff <= 0) {
+      expiryLabel = "Expired";
+      isUrgentExpiry = true;
+    } else if (days > 0) {
+      expiryLabel = `${days}d ${hours}h left`;
+    } else if (hours > 0) {
+      expiryLabel = `${hours}h left`;
+      isUrgentExpiry = true;
+    } else {
+      expiryLabel = "Expiring soon!";
+      isUrgentExpiry = true;
+    }
   }
 
   function increment() {
@@ -41,10 +51,12 @@ export default function FoodCard({ listing, onOrder }) {
           ? "bg-gradient-to-br from-amber-50 to-orange-100"
           : "bg-gradient-to-br from-brand-50 to-brand-100"
       }`}>
-        {listing.imageUrl ? (
+        {listing.imageUrl && !imgError ? (
           <img
             src={listing.imageUrl}
             alt={listing.foodName}
+            loading="lazy"
+            onError={() => setImgError(true)}
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
           />
         ) : isSurpriseBox ? (
@@ -106,6 +118,11 @@ export default function FoodCard({ listing, onOrder }) {
         {/* Vendor */}
         {listing.restaurantName && (
           <p className="text-sm text-gray-500 mt-0.5">{listing.restaurantName}</p>
+        )}
+        {listing.vendorAddress && (
+          <p className="text-xs text-gray-400 mt-0.5 line-clamp-1 flex items-center gap-1">
+            <MapPin className="w-3 h-3 flex-shrink-0" /> {listing.vendorAddress}
+          </p>
         )}
 
         {/* Vendor rating */}
@@ -180,7 +197,7 @@ export default function FoodCard({ listing, onOrder }) {
         {/* Near-expiry countdown */}
         {isNearExpiry && expiryLabel && (
           <div className={`mt-2 rounded-lg p-2 text-center text-xs font-medium ${
-            expiryLabel.includes("now") || expiryLabel.includes("0d")
+            isUrgentExpiry
               ? "bg-red-50 border border-red-100 text-red-600"
               : "bg-amber-50 border border-amber-100 text-amber-600"
           }`}>
@@ -259,14 +276,16 @@ export default function FoodCard({ listing, onOrder }) {
           {/* Order button */}
           <button
             onClick={() => onOrder?.(listing, qty)}
-            disabled={maxQty <= 0}
+            disabled={maxQty <= 0 || ordering}
             className={`w-full font-semibold py-2.5 rounded-xl text-sm transition-all duration-300 shadow-lg hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-40 disabled:cursor-not-allowed ${
               isSurpriseBox
                 ? "bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-purple-500/25 hover:shadow-purple-500/30"
                 : "btn-primary"
             }`}
           >
-            {maxQty > 0
+            {ordering
+              ? "Processing…"
+              : maxQty > 0
               ? isSurpriseBox
                 ? `Grab Surprise Box${qty > 1 ? ` × ${qty}` : ""}`
                 : `Order Now${qty > 1 ? ` × ${qty}` : ""}`

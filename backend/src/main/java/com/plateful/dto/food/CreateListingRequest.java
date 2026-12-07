@@ -20,7 +20,7 @@ public class CreateListingRequest {
     @DecimalMin(value = "0.01")
     private BigDecimal originalPrice;
 
-    @Min(0) @Max(100)
+    @Min(0) @Max(99)
     private int discountPercent;
 
     @NotNull(message = "Quantity is required")

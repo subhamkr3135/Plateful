@@ -58,6 +58,7 @@ public class FoodListingService {
         FoodListing listing = foodListingRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Listing not found"));
         if (!listing.getIsActive()
+                || !listing.getVendor().getVerified()
                 || listing.getPickupEndTime().isBefore(Instant.now())
                 || listing.getQuantitySold() >= listing.getQuantityAvailable()) {
             throw new IllegalArgumentException("Listing is not available");
@@ -73,10 +74,14 @@ public class FoodListingService {
             throw new SecurityException("Vendor must be verified before creating listings");
         }
 
-        // Validate pickup window — end time must be strictly after start time
-        if (request.getPickupStartTime() != null && request.getPickupEndTime() != null
-                && !request.getPickupEndTime().isAfter(request.getPickupStartTime())) {
-            throw new IllegalArgumentException("Pickup end time must be after pickup start time");
+        // Validate pickup window — end time must be in the future and strictly after start time
+        if (request.getPickupStartTime() != null && request.getPickupEndTime() != null) {
+            if (!request.getPickupEndTime().isAfter(request.getPickupStartTime())) {
+                throw new IllegalArgumentException("Pickup end time must be after pickup start time");
+            }
+            if (!request.getPickupEndTime().isAfter(Instant.now())) {
+                throw new IllegalArgumentException("Pickup end time must be in the future");
+            }
         }
 
         String type = request.getListingType() != null ? request.getListingType() : "REGULAR";
@@ -84,20 +89,24 @@ public class FoodListingService {
             throw new IllegalArgumentException("Invalid listing type");
         }
 
+        BigDecimal sellingPrice = request.getOriginalPrice()
+                .multiply(BigDecimal.valueOf(100 - request.getDiscountPercent()))
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+        if (sellingPrice.compareTo(BigDecimal.ONE) < 0) {
+            throw new IllegalArgumentException("Selling price must be at least ₹1.00");
+        }
+
         if (request.getDynamicPricingEnabled() != null && request.getDynamicPricingEnabled()) {
             if (request.getMinimumPrice() == null
-                    || request.getMinimumPrice().compareTo(BigDecimal.ZERO) <= 0
-                    || request.getMinimumPrice().compareTo(request.getOriginalPrice()) > 0) {
-                throw new IllegalArgumentException("Minimum price must be positive and no greater than original price");
+                    || request.getMinimumPrice().compareTo(BigDecimal.ONE) < 0
+                    || request.getMinimumPrice().compareTo(sellingPrice) >= 0) {
+                throw new IllegalArgumentException("Floor price must be at least ₹1.00 and lower than the selling price");
             }
             if (request.getPriceDropThresholdHours() != null && request.getPriceDropThresholdHours() < 1) {
                 throw new IllegalArgumentException("Price drop threshold must be at least 1 hour");
             }
         }
-
-        BigDecimal sellingPrice = request.getOriginalPrice()
-                .multiply(BigDecimal.valueOf(100 - request.getDiscountPercent()))
-                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
         FoodListing listing = FoodListing.builder()
                 .vendor(vendor)
@@ -164,6 +173,7 @@ public class FoodListingService {
                 .id(f.getId())
                 .vendorId(v.getId())
                 .restaurantName(v.getRestaurantName())
+                .vendorAddress(v.getAddress())
                 .vendorLogoUrl(v.getLogoUrl())
                 .foodName(f.getFoodName())
                 .description(f.getDescription())
@@ -172,6 +182,8 @@ public class FoodListingService {
                 .discountPercent(f.getDiscountPercent())
                 .sellingPrice(f.getSellingPrice())
                 .quantityAvailable(f.getQuantityAvailable() - f.getQuantitySold())
+                .quantitySold(f.getQuantitySold())
+                .isActive(f.getIsActive())
                 .category(f.getCategory())
                 .pickupStartTime(f.getPickupStartTime())
                 .pickupEndTime(f.getPickupEndTime())

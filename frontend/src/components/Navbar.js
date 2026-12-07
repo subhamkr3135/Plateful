@@ -26,8 +26,8 @@ export default function Navbar() {
 
   const isActive = (href) => pathname === href;
 
-  const linkClass = (href) =>
-    `relative px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+  const linkClass = (href, mobile = false) =>
+    `${mobile ? "block " : ""}relative px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
       isActive(href)
         ? "text-brand-600 bg-brand-50"
         : "text-gray-600 hover:text-brand-600 hover:bg-gray-50"
@@ -130,13 +130,18 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Mobile toggle */}
-          <button
-            className="md:hidden p-2 rounded-lg text-gray-600 hover:bg-gray-100 transition"
-            onClick={() => setOpen(!open)}
-          >
-            {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+          {/* Mobile actions */}
+          <div className="md:hidden flex items-center gap-1">
+            {user && <NotificationBell />}
+            <button
+              className="p-2 rounded-lg text-gray-600 hover:bg-gray-100 transition"
+              onClick={() => setOpen(!open)}
+              aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={open}
+            >
+              {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -147,7 +152,7 @@ export default function Navbar() {
           {!isVendor && (
             <Link
               href="/foods"
-              className={linkClass("/foods")}
+              className={linkClass("/foods", true)}
               onClick={() => setOpen(false)}
             >
               Browse Food
@@ -155,7 +160,7 @@ export default function Navbar() {
           )}
           <Link
             href="/impact"
-            className={linkClass("/impact")}
+            className={linkClass("/impact", true)}
             onClick={() => setOpen(false)}
           >
             Impact
@@ -163,7 +168,7 @@ export default function Navbar() {
           {user?.role === "ROLE_CUSTOMER" && (
             <Link
               href="/orders"
-              className={linkClass("/orders")}
+              className={linkClass("/orders", true)}
               onClick={() => setOpen(false)}
             >
               My Orders
@@ -173,14 +178,14 @@ export default function Navbar() {
             <>
               <Link
                 href="/vendor/dashboard"
-                className={linkClass("/vendor/dashboard")}
+                className={linkClass("/vendor/dashboard", true)}
                 onClick={() => setOpen(false)}
               >
                 Dashboard
               </Link>
               <Link
                 href="/vendor/listings/new"
-                className={linkClass("/vendor/listings/new")}
+                className={linkClass("/vendor/listings/new", true)}
                 onClick={() => setOpen(false)}
               >
                 New Listing
@@ -190,7 +195,7 @@ export default function Navbar() {
           {user?.role === "ROLE_ADMIN" && (
             <Link
               href="/admin"
-              className={linkClass("/admin")}
+              className={linkClass("/admin", true)}
               onClick={() => setOpen(false)}
             >
               Admin

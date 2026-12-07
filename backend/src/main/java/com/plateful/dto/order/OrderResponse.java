@@ -16,6 +16,7 @@ public class OrderResponse {
     private UUID vendorId;
     private String foodName;
     private String restaurantName;
+    private String vendorAddress;
     private int quantity;
     private BigDecimal unitPrice;
     private BigDecimal totalAmount;
@@ -24,6 +25,7 @@ public class OrderResponse {
     private String razorpayOrderId;
     private String razorpayKeyId;
     private String pickupCode;
+    private Boolean hasRated;
     private Instant pickupStartTime;
     private Instant pickupEndTime;
     private Instant createdAt;

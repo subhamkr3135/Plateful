@@ -193,7 +193,7 @@ export default function HomeClientPage() {
                 </div>
               </div>
               <Link
-                href="/foods"
+                href="/foods?type=SURPRISE_BOX"
                 className="inline-flex items-center gap-2 bg-gradient-to-r from-purple-600 to-pink-500 text-white font-semibold px-6 py-3 rounded-xl shadow-lg shadow-purple-500/25 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300"
               >
                 <Gift className="w-4 h-4" /> Browse Surprise Boxes
@@ -269,7 +269,7 @@ export default function HomeClientPage() {
                 </div>
               </div>
               <Link
-                href="/register"
+                href="/register?role=VENDOR"
                 className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold px-6 py-3 rounded-xl shadow-lg shadow-amber-500/25 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300"
               >
                 Register Your Store

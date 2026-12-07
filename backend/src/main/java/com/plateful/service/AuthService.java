@@ -36,11 +36,16 @@ public class AuthService {
             throw new IllegalArgumentException("Email already in use");
         }
 
-        String roleStr = request.getRole().toUpperCase();
+        String roleStr = request.getRole().trim().toUpperCase();
         if (!roleStr.startsWith("ROLE_")) {
             roleStr = "ROLE_" + roleStr;
         }
-        Role role = Role.valueOf(roleStr);
+        Role role;
+        try {
+            role = Role.valueOf(roleStr);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Invalid role. Must be CUSTOMER or VENDOR");
+        }
 
         // Prevent privilege escalation — ADMIN accounts cannot be self-registered
         if (role == Role.ROLE_ADMIN) {
@@ -61,13 +66,14 @@ public class AuthService {
 
         // If vendor, create vendor profile
         if (role == Role.ROLE_VENDOR) {
-            if (request.getRestaurantName() == null || request.getAddress() == null) {
+            if (request.getRestaurantName() == null || request.getRestaurantName().isBlank()
+                    || request.getAddress() == null || request.getAddress().isBlank()) {
                 throw new IllegalArgumentException("Restaurant name and address are required for vendors");
             }
             Vendor vendor = Vendor.builder()
                     .user(user)
-                    .restaurantName(request.getRestaurantName())
-                    .address(request.getAddress())
+                    .restaurantName(request.getRestaurantName().trim())
+                    .address(request.getAddress().trim())
                     .latitude(request.getLatitude() != null ? request.getLatitude() : 0.0)
                     .longitude(request.getLongitude() != null ? request.getLongitude() : 0.0)
                     .phone(request.getPhone())
@@ -78,7 +84,7 @@ public class AuthService {
 
         String token = jwtTokenProvider.generateTokenForEmail(user.getEmail());
 
-        return new AuthResponse(token, user.getId(), user.getName(), user.getEmail(), role.name());
+        return new AuthResponse(token, user.getId(), user.getName(), user.getEmail(), role.name(), user.getNearMeRadiusKm());
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -91,6 +97,6 @@ public class AuthService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        return new AuthResponse(token, user.getId(), user.getName(), user.getEmail(), user.getRole().name());
+        return new AuthResponse(token, user.getId(), user.getName(), user.getEmail(), user.getRole().name(), user.getNearMeRadiusKm());
     }
 }

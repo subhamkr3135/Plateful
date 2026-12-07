@@ -29,6 +29,10 @@ const categories = [
   "Street Food",
   "Beverages",
   "Desserts",
+  "Dairy",
+  "Snacks",
+  "Groceries",
+  "Frozen",
 ];
 
 const listingTabs = [
@@ -46,64 +50,62 @@ export default function FoodsClientPage() {
   const [usingLocation, setUsingLocation] = useState(false);
   const [viewMode, setViewMode] = useState("list"); // "list" or "map"
   const [userCoords, setUserCoords] = useState({ lat: null, lng: null });
+  const [orderingId, setOrderingId] = useState(null);
   const { user } = useAuth();
   const router = useRouter();
 
+  // Read initial ?search= and ?type= from URL on client mount
   useEffect(() => {
-    loadFoods();
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("search");
+    const type = params.get("type")?.toUpperCase();
+    if (q) setSearch(q);
+    if (type && ["ALL", "SURPRISE_BOX", "NEAR_EXPIRY"].includes(type)) {
+      setActiveTab(type);
+    }
   }, []);
 
   useEffect(() => {
-    loadFoods();
-  }, [activeTab]);
-
-  async function loadFoods() {
-    setLoading(true);
-    try {
-      let data;
-      if (activeTab === "ALL") {
-        data = await getFoods();
-      } else {
-        data = await getFoodsByType(activeTab);
+    let cancelled = false;
+    async function fetchListings() {
+      setLoading(true);
+      try {
+        let data;
+        if (usingLocation && userCoords.lat != null && userCoords.lng != null) {
+          let radiusKm = user?.nearMeRadiusKm || 5;
+          try {
+            const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+            if (storedUser.nearMeRadiusKm) radiusKm = storedUser.nearMeRadiusKm;
+          } catch { /* use default */ }
+          const nearby = await getNearbyFoods(userCoords.lat, userCoords.lng, radiusKm);
+          data = activeTab === "ALL" ? nearby : nearby.filter((l) => l.listingType === activeTab);
+        } else if (activeTab === "ALL") {
+          data = await getFoods();
+        } else {
+          data = await getFoodsByType(activeTab);
+        }
+        if (!cancelled) setListings(data);
+      } catch {
+        if (!cancelled) toast.error("Failed to load listings");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      setListings(data);
-    } catch {
-      toast.error("Failed to load listings");
-    } finally {
-      setLoading(false);
     }
-  }
+    fetchListings();
+    return () => { cancelled = true; };
+  }, [activeTab, usingLocation, userCoords.lat, userCoords.lng, user?.nearMeRadiusKm]);
 
   async function loadNearby() {
     if (!navigator.geolocation) {
       toast.error("Geolocation not supported");
       return;
     }
-    setUsingLocation(true);
     setLoading(true);
-
-    // Get the user's preferred radius from localStorage profile or default to 5km
-    let radiusKm = 5;
-    try {
-      const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
-      if (storedUser.nearMeRadiusKm) radiusKm = storedUser.nearMeRadiusKm;
-    } catch { /* use default */ }
-
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-          const data = await getNearbyFoods(
-            pos.coords.latitude,
-            pos.coords.longitude,
-            radiusKm
-          );
-          setListings(data);
-        } catch {
-          toast.error("Failed to load nearby food");
-        } finally {
-          setLoading(false);
-        }
+      (pos) => {
+        setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setUsingLocation(true);
       },
       () => {
         toast.error("Location access denied");
@@ -114,6 +116,7 @@ export default function FoodsClientPage() {
   }
 
   async function handleOrder(listing, qty = 1) {
+    if (orderingId) return;
     if (!user) {
       toast.error("Please login to order");
       router.push("/login");
@@ -123,29 +126,34 @@ export default function FoodsClientPage() {
       toast.error("Only customers can place orders");
       return;
     }
+    setOrderingId(listing.id);
     try {
       const order = await createOrder({ listingId: listing.id, quantity: qty });
 
-      // If Razorpay order was created (payment is PENDING), launch checkout
-      if (order.razorpayOrderId && order.paymentStatus === "PENDING" && window.Razorpay) {
+      if (order.razorpayOrderId && order.paymentStatus === "PENDING") {
+        if (!window.Razorpay) {
+          toast("Order reserved! Complete payment on your Orders page.", { icon: "💳" });
+          router.push("/orders");
+          return;
+        }
         const options = {
           key: order.razorpayKeyId,
-          amount: order.totalAmount * 100,
+          amount: Math.round(Number(order.totalAmount) * 100),
           currency: "INR",
           name: "Plateful",
           description: `Order: ${listing.foodName}`,
           order_id: order.razorpayOrderId,
           handler: async function (response) {
             try {
-              await confirmPayment(order.id, {
+              const confirmed = await confirmPayment(order.id, {
                 paymentId: response.razorpay_payment_id,
                 razorpayOrderId: response.razorpay_order_id,
                 signature: response.razorpay_signature,
               });
-              toast.success(`Payment confirmed! Pickup code: ${order.pickupCode}`);
+              toast.success(`Payment confirmed! Pickup code: ${confirmed.pickupCode}`);
               router.push("/orders");
             } catch (err) {
-              toast.error("Payment verification failed");
+              toast.error(err.message || "Payment verification failed");
             }
           },
           prefill: {
@@ -157,15 +165,16 @@ export default function FoodsClientPage() {
           },
         };
         const rzp = new window.Razorpay(options);
-        rzp.on("payment.failed", () => toast.error("Payment failed. Please try again."));
+        rzp.on("payment.failed", () => toast.error("Payment failed. You can retry from My Orders."));
         rzp.open();
       } else {
-        // Dummy/fallback flow — payment already confirmed
-        toast.success(`Order placed! Pickup code: ${order.pickupCode}`);
+        toast.success("Order placed!");
         router.push("/orders");
       }
     } catch (err) {
       toast.error(err.message || "Order failed");
+    } finally {
+      setOrderingId(null);
     }
   }
 
@@ -228,7 +237,7 @@ export default function FoodsClientPage() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={usingLocation ? () => { setUsingLocation(false); loadFoods(); } : loadNearby}
+            onClick={usingLocation ? () => { setUsingLocation(false); setUserCoords({ lat: null, lng: null }); } : loadNearby}
             className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-medium transition-all duration-200 whitespace-nowrap ${
               usingLocation
                 ? "bg-brand-600 text-white shadow-lg shadow-brand-500/25"
@@ -346,14 +355,14 @@ export default function FoodsClientPage() {
               className="animate-fade-in-up opacity-0"
               style={{ animationDelay: `${i * 0.05}s` }}
             >
-              <FoodCard listing={l} onOrder={handleOrder} />
+              <FoodCard listing={l} onOrder={handleOrder} ordering={orderingId === l.id} />
             </div>
           ))}
         </div>
       )}
 
       {/* Razorpay Checkout Script */}
-      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
     </div>
   );
 }

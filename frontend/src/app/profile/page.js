@@ -28,8 +28,12 @@ export default function ProfilePage() {
   const [nearMeRadiusKm, setNearMeRadiusKm] = useState(5);
 
   useEffect(() => {
-    loadProfile();
-  }, []);
+    if (user) {
+      loadProfile();
+    } else {
+      setLoading(false);
+    }
+  }, [user]);
 
   async function loadProfile() {
     setLoading(true);
@@ -53,10 +57,13 @@ export default function ProfilePage() {
       const updated = await updateProfile({ name, phone, nearMeRadiusKm });
       setProfile(updated);
 
-      // Update the auth context so Navbar etc. reflect the new name
+      // Update the auth context so Navbar & Near Me radius reflect changes immediately
       if (user) {
-        const updatedUser = { ...user, name: updated.name };
-        localStorage.setItem("user", JSON.stringify(updatedUser));
+        const updatedUser = {
+          ...user,
+          name: updated.name,
+          nearMeRadiusKm: updated.nearMeRadiusKm,
+        };
         saveUser({ ...updatedUser, token: user.token });
       }
 
@@ -70,16 +77,13 @@ export default function ProfilePage() {
 
   const radiusOptions = [1, 2, 3, 5, 10, 15, 20, 25, 50];
 
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <div className="w-12 h-12 border-4 border-brand-200 border-t-brand-600 rounded-full animate-spin" />
-      </div>
-    );
-  }
-
   return (
     <ProtectedRoute roles={["ROLE_CUSTOMER", "ROLE_VENDOR", "ROLE_ADMIN"]}>
+      {loading ? (
+        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+          <div className="w-12 h-12 border-4 border-brand-200 border-t-brand-600 rounded-full animate-spin" />
+        </div>
+      ) : (
       <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8">
         {/* Header */}
         <div className="mb-8">
@@ -261,6 +265,7 @@ export default function ProfilePage() {
           </div>
         )}
       </div>
+      )}
     </ProtectedRoute>
   );
 }
