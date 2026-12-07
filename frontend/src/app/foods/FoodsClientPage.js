@@ -5,8 +5,9 @@ import { getNearbyFoods, getFoods, getFoodsByType, createOrder, confirmPayment }
 import { useAuth } from "@/lib/auth";
 import FoodCard from "@/components/FoodCard";
 import ListingDetailModal from "@/components/ListingDetailModal";
+import SkeletonCard from "@/components/SkeletonCard";
 import toast from "react-hot-toast";
-import { Search, MapPin, Utensils, Sparkles, Gift, AlertTriangle, Map, LayoutGrid, ArrowUpDown } from "lucide-react";
+import { Search, MapPin, Utensils, Sparkles, Gift, AlertTriangle, Map, LayoutGrid, Columns2, ArrowUpDown, Zap, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Script from "next/script";
 
@@ -49,10 +50,12 @@ export default function FoodsClientPage() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [activeTab, setActiveTab] = useState("ALL");
   const [usingLocation, setUsingLocation] = useState(false);
-  const [viewMode, setViewMode] = useState("list"); // "list" or "map"
+  const [viewMode, setViewMode] = useState("list"); // "list", "split", or "map"
   const [userCoords, setUserCoords] = useState({ lat: null, lng: null });
   const [radiusKm, setRadiusKm] = useState(5);
   const [sortBy, setSortBy] = useState("newest");
+  const [under150Only, setUnder150Only] = useState(false);
+  const [dynamicOnly, setDynamicOnly] = useState(false);
   const [selectedListing, setSelectedListing] = useState(null);
   const [orderingId, setOrderingId] = useState(null);
   const { user } = useAuth();
@@ -194,7 +197,9 @@ export default function FoodsClientPage() {
       const matchCategory =
         activeCategory === "All" ||
         (l.category || "").toLowerCase() === activeCategory.toLowerCase();
-      return matchSearch && matchCategory;
+      const matchUnder150 = !under150Only || Number(l.sellingPrice) <= 150;
+      const matchDynamic = !dynamicOnly || Boolean(l.dynamicPricingEnabled);
+      return matchSearch && matchCategory && matchUnder150 && matchDynamic;
     })
     .sort((a, b) => {
       if (sortBy === "price_asc") return Number(a.sellingPrice) - Number(b.sellingPrice);
@@ -294,35 +299,84 @@ export default function FoodsClientPage() {
               ))}
             </select>
           )}
-          <button
-            onClick={() => setViewMode(viewMode === "list" ? "map" : "list")}
-            className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-medium transition-all duration-200 whitespace-nowrap border-2 ${
-              viewMode === "map"
-                ? "border-blue-500 bg-blue-50 text-blue-700"
-                : "border-gray-200 text-gray-600 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50"
-            }`}
-          >
-            {viewMode === "map" ? <LayoutGrid className="w-4 h-4" /> : <Map className="w-4 h-4" />}
-            {viewMode === "map" ? "List" : "Map"}
-          </button>
+          <div className="flex items-center bg-white border-2 border-gray-200 rounded-xl p-0.5">
+            <button
+              onClick={() => setViewMode("list")}
+              title="Grid View"
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition ${
+                viewMode === "list"
+                  ? "bg-brand-600 text-white shadow-sm"
+                  : "text-gray-600 hover:text-brand-600"
+              }`}
+            >
+              <LayoutGrid className="w-4 h-4" />
+              <span className="hidden sm:inline">List</span>
+            </button>
+            <button
+              onClick={() => setViewMode("split")}
+              title="Split List & Map View"
+              className={`hidden lg:flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition ${
+                viewMode === "split"
+                  ? "bg-brand-600 text-white shadow-sm"
+                  : "text-gray-600 hover:text-brand-600"
+              }`}
+            >
+              <Columns2 className="w-4 h-4" /> Split
+            </button>
+            <button
+              onClick={() => setViewMode("map")}
+              title="Map View"
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition ${
+                viewMode === "map"
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "text-gray-600 hover:text-blue-600"
+              }`}
+            >
+              <Map className="w-4 h-4" />
+              <span className="hidden sm:inline">Map</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Category pills */}
-      <div className="flex gap-2 overflow-x-auto pb-4 scrollbar-hide mb-6">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setActiveCategory(cat)}
-            className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all duration-200 ${
-              activeCategory === cat
-                ? "bg-brand-600 text-white shadow-md shadow-brand-500/25"
-                : "bg-white border border-gray-200 text-gray-600 hover:border-brand-300 hover:text-brand-600"
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
+      {/* Category pills + Quick filters */}
+      <div className="flex flex-wrap items-center gap-2 mb-6">
+        <button
+          onClick={() => setUnder150Only((v) => !v)}
+          className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-all border ${
+            under150Only
+              ? "bg-brand-900 text-white border-brand-900 shadow-sm"
+              : "bg-white text-gray-600 border-gray-200 hover:border-brand-400"
+          }`}
+        >
+          Under ₹150
+        </button>
+        <button
+          onClick={() => setDynamicOnly((v) => !v)}
+          className={`flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-semibold transition-all border ${
+            dynamicOnly
+              ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+              : "bg-white text-gray-600 border-gray-200 hover:border-blue-400"
+          }`}
+        >
+          <Zap className="w-3 h-3" /> Price Drops
+        </button>
+        <div className="w-px h-5 bg-surface-200 mx-1 hidden sm:block" />
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide flex-1">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setActiveCategory(cat)}
+              className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all duration-200 ${
+                activeCategory === cat
+                  ? "bg-brand-600 text-white shadow-md shadow-brand-500/25"
+                  : "bg-white border border-gray-200 text-gray-600 hover:border-brand-300 hover:text-brand-600"
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Surprise Box promo banner */}
@@ -361,12 +415,13 @@ export default function FoodsClientPage() {
 
       {/* Content */}
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-24 gap-4">
-          <div className="w-12 h-12 border-4 border-brand-200 border-t-brand-600 rounded-full animate-spin" />
-          <p className="text-gray-400 text-sm">Loading fresh deals…</p>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <SkeletonCard key={idx} />
+          ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 gap-4">
+        <div className="flex flex-col items-center justify-center py-20 gap-4">
           <div className="w-20 h-20 bg-brand-50 rounded-3xl flex items-center justify-center">
             {activeTab === "SURPRISE_BOX" ? (
               <Gift className="w-8 h-8 text-purple-300" />
@@ -376,16 +431,31 @@ export default function FoodsClientPage() {
               <Utensils className="w-8 h-8 text-brand-300" />
             )}
           </div>
-          <p className="text-gray-500 font-medium">
+          <p className="text-gray-600 font-semibold">
             {activeTab === "SURPRISE_BOX"
               ? "No surprise boxes available right now"
               : activeTab === "NEAR_EXPIRY"
               ? "No near-expiry items available right now"
-              : "No food listings found"}
+              : "No matching food listings found"}
           </p>
           <p className="text-gray-400 text-sm">
-            Check back soon — new deals drop daily!
+            Try clearing your filters or check back soon — new deals drop daily!
           </p>
+          {(search || activeCategory !== "All" || under150Only || dynamicOnly || usingLocation) && (
+            <button
+              onClick={() => {
+                setSearch("");
+                setActiveCategory("All");
+                setUnder150Only(false);
+                setDynamicOnly(false);
+                setUsingLocation(false);
+                setUserCoords({ lat: null, lng: null });
+              }}
+              className="btn-secondary !py-2 !px-4 !text-sm flex items-center gap-1.5"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Reset Filters
+            </button>
+          )}
         </div>
       ) : viewMode === "map" ? (
         <MapView
@@ -394,6 +464,33 @@ export default function FoodsClientPage() {
           userLng={userCoords.lng}
           radiusKm={radiusKm}
         />
+      ) : viewMode === "split" ? (
+        <div className="grid lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7 grid sm:grid-cols-2 gap-5">
+            {filtered.map((l, i) => (
+              <div
+                key={l.id}
+                className="animate-fade-in-up opacity-0"
+                style={{ animationDelay: `${i * 0.04}s` }}
+              >
+                <FoodCard
+                  listing={l}
+                  onOrder={handleOrder}
+                  onSelect={setSelectedListing}
+                  ordering={orderingId === l.id}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="lg:col-span-5 lg:sticky lg:top-24">
+            <MapView
+              listings={filtered}
+              userLat={userCoords.lat}
+              userLng={userCoords.lng}
+              radiusKm={radiusKm}
+            />
+          </div>
+        </div>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {filtered.map((l, i) => (

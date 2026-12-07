@@ -16,6 +16,8 @@ import {
   ArrowRight,
   CheckCircle,
   Loader2,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 export default function RegisterPage() {
@@ -32,9 +34,17 @@ export default function RegisterPage() {
     vendorType: "RESTAURANT",
   });
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [locationStatus, setLocationStatus] = useState("idle"); // idle | loading | success | error
-  const { saveUser } = useAuth();
+  const { user, saveUser } = useAuth();
   const router = useRouter();
+
+  useEffect(() => {
+    if (!user) return;
+    if (user.role === "ROLE_VENDOR") router.replace("/vendor/dashboard");
+    else if (user.role === "ROLE_ADMIN") router.replace("/admin");
+    else router.replace("/foods");
+  }, [user, router]);
 
   const isVendor = form.role === "ROLE_VENDOR";
 
@@ -110,18 +120,9 @@ export default function RegisterPage() {
     <div className="min-h-[85vh] flex">
       {/* Left decorative panel */}
       <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-brand-800 via-brand-700 to-brand-900 relative overflow-hidden items-center justify-center p-12">
-        <div className="absolute inset-0 overflow-hidden">
-          <div className="absolute top-20 right-10 text-7xl opacity-10 animate-float">
-            🍛
-          </div>
-          <div className="absolute bottom-40 left-16 text-6xl opacity-10 animate-float-delayed">
-            🥘
-          </div>
-          <div className="absolute top-1/3 right-1/3 text-5xl opacity-10 animate-float-slow">
-            🌿
-          </div>
-          <div className="absolute -top-20 -right-20 w-72 h-72 bg-brand-500/20 rounded-full blur-3xl" />
-          <div className="absolute -bottom-20 -left-20 w-72 h-72 bg-accent-500/10 rounded-full blur-3xl" />
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-24 -right-24 w-80 h-80 bg-brand-400/20 rounded-full blur-3xl" />
+          <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-accent-500/15 rounded-full blur-3xl" />
         </div>
         <div className="relative text-center">
           <div className="w-20 h-20 bg-white/10 backdrop-blur-sm border border-white/20 rounded-3xl flex items-center justify-center mx-auto mb-8">
@@ -212,16 +213,24 @@ export default function RegisterPage() {
                 <div className="relative">
                   <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                   <input
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     required
                     minLength={8}
-                    className="input !pl-11"
+                    className="input !pl-11 !pr-11"
                     placeholder="Min. 8 characters"
                     value={form.password}
                     onChange={(e) =>
                       setForm({ ...form, password: e.target.value })
                     }
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 

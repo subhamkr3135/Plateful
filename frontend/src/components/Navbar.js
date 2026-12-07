@@ -39,8 +39,8 @@ export default function Navbar() {
     <nav
       className={`sticky top-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "bg-white/80 backdrop-blur-xl shadow-sm border-b border-gray-100/50"
-          : "bg-white border-b border-gray-100"
+          ? "bg-surface-50/90 backdrop-blur-xl shadow-sm border-b border-surface-200/70"
+          : "bg-surface-50/95 border-b border-surface-200/60"
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6">

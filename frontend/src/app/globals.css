@@ -1,16 +1,32 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   body {
-    @apply bg-surface-50 text-gray-900 font-sans antialiased;
+    @apply bg-surface-50 text-stone-900 font-sans antialiased;
   }
-  
+
+  h1, h2 {
+    @apply font-display tracking-tight;
+  }
+
   ::selection {
     @apply bg-brand-200 text-brand-900;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-fade-in-up,
+  .animate-slide-down,
+  .animate-float,
+  .animate-float-delayed,
+  .animate-float-slow,
+  .animate-pulse-glow {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }
 

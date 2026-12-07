@@ -1,9 +1,22 @@
 import "./globals.css";
+import { Plus_Jakarta_Sans, Fraunces } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "@/lib/auth";
 import Navbar from "@/components/Navbar";
-import { Leaf, Heart, Github } from "lucide-react";
+import { Leaf, Heart } from "lucide-react";
 import Link from "next/link";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+});
 
 export const metadata = {
   metadataBase: new URL("https://theplateful.tech"),
@@ -17,8 +30,8 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen flex flex-col">
+    <html lang="en" className={`${plusJakarta.variable} ${fraunces.variable}`}>
+      <body className="min-h-screen flex flex-col bg-surface-50">
         <AuthProvider>
           <Navbar />
           <main className="flex-1">{children}</main>

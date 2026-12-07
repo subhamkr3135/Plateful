@@ -1,17 +1,25 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { login as apiLogin } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import { Leaf, Mail, Lock, ArrowRight } from "lucide-react";
+import { Leaf, Mail, Lock, ArrowRight, Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
   const [form, setForm] = useState({ email: "", password: "" });
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const { saveUser } = useAuth();
+  const { user, saveUser } = useAuth();
   const router = useRouter();
+
+  useEffect(() => {
+    if (!user) return;
+    if (user.role === "ROLE_VENDOR") router.replace("/vendor/dashboard");
+    else if (user.role === "ROLE_ADMIN") router.replace("/admin");
+    else router.replace("/foods");
+  }, [user, router]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -34,12 +42,9 @@ export default function LoginPage() {
     <div className="min-h-[85vh] flex">
       {/* Left decorative panel */}
       <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-brand-800 via-brand-700 to-brand-900 relative overflow-hidden items-center justify-center p-12">
-        <div className="absolute inset-0 overflow-hidden">
-          <div className="absolute top-20 left-10 text-7xl opacity-10 animate-float">🥗</div>
-          <div className="absolute bottom-32 right-16 text-6xl opacity-10 animate-float-delayed">🍱</div>
-          <div className="absolute top-1/2 left-1/3 text-5xl opacity-10 animate-float-slow">🌱</div>
-          <div className="absolute -top-20 -right-20 w-72 h-72 bg-brand-500/20 rounded-full blur-3xl" />
-          <div className="absolute -bottom-20 -left-20 w-72 h-72 bg-accent-500/10 rounded-full blur-3xl" />
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-24 -right-24 w-80 h-80 bg-brand-400/20 rounded-full blur-3xl" />
+          <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-accent-500/15 rounded-full blur-3xl" />
         </div>
         <div className="relative text-center">
           <div className="w-20 h-20 bg-white/10 backdrop-blur-sm border border-white/20 rounded-3xl flex items-center justify-center mx-auto mb-8">
@@ -75,7 +80,7 @@ export default function LoginPage() {
                   Email
                 </label>
                 <div className="relative">
-                  <Mail className="w-4.5 h-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                   <input
                     type="email"
                     required
@@ -93,17 +98,25 @@ export default function LoginPage() {
                   Password
                 </label>
                 <div className="relative">
-                  <Lock className="w-4.5 h-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                   <input
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     required
-                    className="input !pl-11"
+                    className="input !pl-11 !pr-11"
                     placeholder="••••••••"
                     value={form.password}
                     onChange={(e) =>
                       setForm({ ...form, password: e.target.value })
                     }
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 

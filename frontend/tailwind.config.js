@@ -4,7 +4,8 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['var(--font-sans)', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['var(--font-display)', 'Georgia', 'serif'],
       },
       colors: {
         brand: {
@@ -16,9 +17,9 @@ module.exports = {
           500: "#22c55e",
           600: "#16a34a",
           700: "#15803d",
-          800: "#166534",
-          900: "#14532d",
-          950: "#052e16",
+          800: "#14532d",
+          900: "#0f3d2e",
+          950: "#07261c",
         },
         accent: {
           50: "#fffbeb",
@@ -31,11 +32,11 @@ module.exports = {
           700: "#b45309",
         },
         surface: {
-          50: "#fafafa",
-          100: "#f5f5f5",
-          200: "#e5e5e5",
-          800: "#1e1e2e",
-          900: "#0f0f1a",
+          50: "#faf8f3",
+          100: "#f3efe6",
+          200: "#e6dfd2",
+          800: "#1e2420",
+          900: "#111613",
         },
       },
       animation: {

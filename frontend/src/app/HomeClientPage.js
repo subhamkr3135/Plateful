@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
-import { getImpact } from "@/lib/api";
+import { getImpact, getFoods } from "@/lib/api";
 import { useEffect, useState } from "react";
 import {
   Leaf,
@@ -22,97 +22,128 @@ import {
 export default function HomeClientPage() {
   const { user } = useAuth();
   const [impact, setImpact] = useState(null);
+  const [featuredDeals, setFeaturedDeals] = useState([]);
 
   useEffect(() => {
-    getImpact()
-      .then(setImpact)
+    getImpact().then(setImpact).catch(() => {});
+    getFoods()
+      .then((list) => setFeaturedDeals((list || []).slice(0, 3)))
       .catch(() => {});
   }, []);
 
   return (
     <div className="overflow-hidden">
-      {/* ──── HERO ──── */}
-      <section className="relative min-h-[90vh] flex items-center bg-gradient-to-br from-brand-900 via-brand-800 to-brand-950 overflow-hidden">
-        {/* Floating decorative elements */}
+      {/* ──── EDITORIAL HERO ──── */}
+      <section className="relative py-20 lg:py-28 bg-gradient-to-br from-brand-950 via-brand-900 to-brand-800 overflow-hidden">
+        {/* Subtle ambient lighting */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute top-20 left-[10%] text-6xl animate-float opacity-20">
-            🥗
-          </div>
-          <div className="absolute top-40 right-[15%] text-5xl animate-float-delayed opacity-20">
-            🍱
-          </div>
-          <div className="absolute bottom-32 left-[20%] text-4xl animate-float-slow opacity-15">
-            🌱
-          </div>
-          <div className="absolute bottom-20 right-[25%] text-6xl animate-float opacity-15">
-            🍕
-          </div>
-          <div className="absolute top-1/2 left-[5%] text-3xl animate-float-delayed opacity-10">
-            🥡
-          </div>
-
-          {/* Gradient orbs */}
-          <div className="absolute -top-40 -right-40 w-96 h-96 bg-brand-500/20 rounded-full blur-3xl" />
-          <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-accent-500/10 rounded-full blur-3xl" />
+          <div className="absolute -top-40 -right-32 w-[30rem] h-[30rem] bg-brand-400/15 rounded-full blur-3xl" />
+          <div className="absolute -bottom-40 -left-32 w-[28rem] h-[28rem] bg-accent-500/15 rounded-full blur-3xl" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.04),transparent_40%)]" />
         </div>
 
-        <div className="relative max-w-6xl mx-auto px-6 py-20 text-center">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/20 rounded-full px-4 py-1.5 mb-8 animate-fade-in">
-            <Sparkles className="w-4 h-4 text-accent-400" />
-            <span className="text-sm font-medium text-brand-200">
-              Join the food rescue movement
-            </span>
-          </div>
+        <div className="relative max-w-6xl mx-auto px-6">
+          <div className="grid lg:grid-cols-12 gap-12 items-center">
+            {/* Left Copy */}
+            <div className="lg:col-span-7 text-center lg:text-left">
+              <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/15 rounded-full px-4 py-1.5 mb-6 animate-fade-in">
+                <Sparkles className="w-4 h-4 text-accent-400" />
+                <span className="text-xs sm:text-sm font-medium text-brand-100">
+                  Local surplus food rescued daily · Up to 50% off
+                </span>
+              </div>
 
-          <h1 className="text-5xl sm:text-6xl lg:text-7xl font-extrabold mb-6 leading-[1.1] animate-fade-in-up">
-            <span className="text-white">Save Food.</span>
-            <br />
-            <span className="gradient-text-hero">Save Money.</span>
-            <br />
-            <span className="text-white">Save the Planet.</span>
-          </h1>
+              <h1 className="text-4xl sm:text-6xl lg:text-[4rem] font-extrabold mb-6 leading-[1.06] animate-fade-in-up">
+                <span className="text-white">Rescue Great Food.</span>
+                <br />
+                <span className="gradient-text-hero">Spend Half.</span>
+                <br />
+                <span className="text-brand-100">Waste Nothing.</span>
+              </h1>
 
-          <p className="text-lg sm:text-xl text-brand-200 mb-10 max-w-2xl mx-auto leading-relaxed animate-fade-in-up stagger-2 opacity-0">
-            Rescue surplus meals from local restaurants at up to{" "}
-            <span className="text-accent-400 font-semibold">50% off</span>.
-            Reduce waste, eat well, and make a real impact — one meal at a time.
-          </p>
+              <p className="text-base sm:text-lg text-brand-200/90 mb-8 max-w-xl mx-auto lg:mx-0 leading-relaxed animate-fade-in-up stagger-2 opacity-0">
+                Discover freshly prepared surplus meals, bakery surprise boxes, and near-expiry groceries from verified neighborhood spots — ready for quick pickup.
+              </p>
 
-          <div className="flex gap-4 justify-center flex-wrap animate-fade-in-up stagger-3 opacity-0">
-            <Link href="/foods" className="btn-primary !py-4 !px-8 !text-lg flex items-center gap-2">
-              Browse Food <ArrowRight className="w-5 h-5" />
-            </Link>
-            {!user && (
-              <Link
-                href="/register"
-                className="btn-secondary !border-white/30 !text-white hover:!bg-white/10 !py-4 !px-8 !text-lg"
-              >
-                Sign Up Free
-              </Link>
-            )}
+              <div className="flex gap-3.5 justify-center lg:justify-start flex-wrap animate-fade-in-up stagger-3 opacity-0">
+                <Link href="/foods" className="btn-primary !py-3.5 !px-7 !text-base flex items-center gap-2">
+                  Explore Deals Near You <ArrowRight className="w-4 h-4" />
+                </Link>
+                {!user && (
+                  <Link
+                    href="/register?role=VENDOR"
+                    className="btn-secondary !border-white/25 !text-white hover:!bg-white/10 !py-3.5 !px-6 !text-base"
+                  >
+                    Partner Your Store
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {/* Right Live Preview Stack */}
+            <div className="lg:col-span-5 animate-fade-in-up stagger-3 opacity-0">
+              <div className="bg-white/10 backdrop-blur-xl border border-white/15 rounded-3xl p-5 sm:p-6 shadow-2xl">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-brand-200 flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-brand-400 animate-pulse" />
+                    {featuredDeals.length > 0 ? "Live Deals Right Now" : "Sample Daily Rescues"}
+                  </span>
+                  <Link href="/foods" className="text-xs font-semibold text-accent-300 hover:text-accent-200 flex items-center gap-0.5">
+                    See all <ChevronRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+
+                <div className="space-y-3">
+                  {(featuredDeals.length > 0
+                    ? featuredDeals
+                    : [
+                        { id: "sample-1", foodName: "Evening Bakery Surprise Box", restaurantName: "Neighborhood Artisan Bakery", sellingPrice: 149, originalPrice: 350, discountPercent: 57, listingType: "SURPRISE_BOX" },
+                        { id: "sample-2", foodName: "Chef's North Indian Thali", restaurantName: "Local Spice Kitchen", sellingPrice: 129, originalPrice: 260, discountPercent: 50, listingType: "REGULAR" },
+                        { id: "sample-3", foodName: "Organic Dairy & Pantry Bundle", restaurantName: "FreshMart Express", sellingPrice: 99, originalPrice: 220, discountPercent: 55, listingType: "NEAR_EXPIRY" },
+                      ]
+                  ).map((item) => (
+                    <Link
+                      key={item.id}
+                      href={item.listingType === "SURPRISE_BOX" ? "/foods?type=SURPRISE_BOX" : item.listingType === "NEAR_EXPIRY" ? "/foods?type=NEAR_EXPIRY" : "/foods"}
+                      className="flex items-center justify-between gap-3 bg-white/10 hover:bg-white/15 border border-white/10 rounded-2xl p-3.5 transition-all"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-white truncate">{item.foodName}</p>
+                        <p className="text-xs text-brand-200/80 truncate">{item.restaurantName}</p>
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <p className="text-base font-extrabold text-accent-300">₹{item.sellingPrice}</p>
+                        {item.originalPrice && (
+                          <p className="text-[11px] text-brand-300 line-through">₹{item.originalPrice}</p>
+                        )}
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Hero stats */}
           {impact && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-16 animate-fade-in-up stagger-4 opacity-0">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-14 animate-fade-in-up stagger-4 opacity-0">
               <HeroStat
-                value={impact.mealsSaved || 0}
+                value={Number(impact.mealsSaved || 0).toLocaleString("en-IN")}
                 label="Meals Saved"
                 icon={<ShoppingBag className="w-5 h-5" />}
               />
               <HeroStat
-                value={`${(impact.co2SavedKg || 0).toFixed(0)}kg`}
+                value={`${Number(impact.co2SavedKg || 0).toFixed(0)} kg`}
                 label="CO₂ Prevented"
                 icon={<Leaf className="w-5 h-5" />}
               />
               <HeroStat
-                value={`₹${(impact.revenueRecovered || 0).toFixed(0)}`}
+                value={`₹${Number(impact.revenueRecovered || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`}
                 label="Revenue Recovered"
                 icon={<TrendingUp className="w-5 h-5" />}
               />
               <HeroStat
-                value={impact.totalOrders || 0}
+                value={Number(impact.totalOrders || 0).toLocaleString("en-IN")}
                 label="Total Orders"
                 icon={<Zap className="w-5 h-5" />}
               />
