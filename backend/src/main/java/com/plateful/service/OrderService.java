@@ -169,6 +169,33 @@ public class OrderService {
         return toCustomerResponse(order, false);
     }
 
+    /** Idempotently confirm an order from a verified Razorpay payment.captured webhook. */
+    @Transactional
+    public void confirmPaymentFromWebhook(String razorpayOrderId, String paymentId) {
+        orderRepository.findByRazorpayOrderIdForUpdate(razorpayOrderId).ifPresent(order -> {
+            if (order.getPaymentStatus() == PaymentStatus.PAID) {
+                return; // already confirmed
+            }
+            if (order.getOrderStatus() != OrderStatus.PENDING) {
+                log.warn("Webhook received payment.captured for non-pending order {} (status={})",
+                        order.getId(), order.getOrderStatus());
+                return;
+            }
+            order.setPaymentStatus(PaymentStatus.PAID);
+            order.setOrderStatus(OrderStatus.CONFIRMED);
+            order.setPaymentId(paymentId);
+            orderRepository.save(order);
+
+            notificationService.createNotification(
+                    order.getVendor().getUser().getId(),
+                    "New Paid Order Received",
+                    "You have a confirmed order for " + order.getListing().getFoodName()
+                            + " (Qty: " + order.getQuantity() + ")"
+            );
+            log.info("Confirmed order {} via Razorpay webhook (paymentId={})", order.getId(), paymentId);
+        });
+    }
+
     @Transactional
     public OrderResponse verifyPickupAndComplete(UUID orderId, String pickupCode, UUID vendorId) {
         Order order = orderRepository.findByIdForUpdate(orderId)

@@ -48,7 +48,7 @@ public class NotificationService {
     /** Get unread notification count for a user. */
     @Transactional(readOnly = true)
     public long getUnreadCount(UUID userId) {
-        return notificationRepository.findByUserIdAndIsReadFalseOrderByCreatedAtDesc(userId).size();
+        return notificationRepository.countByUserIdAndIsReadFalse(userId);
     }
 
     /** Mark a single notification as read (with IDOR protection). */
@@ -65,12 +65,10 @@ public class NotificationService {
         notificationRepository.save(notification);
     }
 
-    /** Mark all unread notifications as read for a user. */
+    /** Mark all unread notifications as read for a user in a single SQL UPDATE. */
     @Transactional
     public void markAllRead(UUID userId) {
-        List<Notification> unread = notificationRepository.findByUserIdAndIsReadFalseOrderByCreatedAtDesc(userId);
-        unread.forEach(n -> n.setIsRead(true));
-        notificationRepository.saveAll(unread);
+        notificationRepository.markAllReadByUserId(userId);
     }
 
     private NotificationResponse toResponse(Notification n) {

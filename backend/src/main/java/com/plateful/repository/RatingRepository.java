@@ -15,6 +15,9 @@ public interface RatingRepository extends JpaRepository<Rating, UUID> {
     List<Rating> findByVendorId(UUID vendorId);
     boolean existsByOrderId(UUID orderId);
 
+    @Query("SELECT r FROM Rating r JOIN FETCH r.user WHERE r.vendor.id = :vendorId ORDER BY r.createdAt DESC")
+    List<Rating> findByVendorIdWithUser(@Param("vendorId") UUID vendorId);
+
     @Query("SELECT r.order.id FROM Rating r WHERE r.user.id = :userId")
     Set<UUID> findRatedOrderIdsByUserId(@Param("userId") UUID userId);
 }

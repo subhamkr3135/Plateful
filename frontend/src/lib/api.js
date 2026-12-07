@@ -55,6 +55,10 @@ export async function getFoodsByType(listingType) {
 }
 
 // ─── Vendor ──────────────────────────────────────
+export async function getVendorProfile() {
+  return request("/vendor/me");
+}
+
 export async function createListing(body) {
   return request("/vendor/listings", { method: "POST", body: JSON.stringify(body) });
 }
@@ -65,6 +69,10 @@ export async function getMyListings() {
 
 export async function deleteListing(id) {
   return request(`/vendor/listings/${id}`, { method: "DELETE" });
+}
+
+export async function reactivateListing(id) {
+  return request(`/vendor/listings/${id}/reactivate`, { method: "PATCH" });
 }
 
 export async function getVendorOrders() {
@@ -109,6 +117,10 @@ export async function getAllVendors() {
 
 export async function verifyVendor(vendorId) {
   return request(`/admin/vendors/${vendorId}/verify`, { method: "PUT" });
+}
+
+export async function unverifyVendor(vendorId) {
+  return request(`/admin/vendors/${vendorId}/unverify`, { method: "PUT" });
 }
 
 export async function getAllOrders() {

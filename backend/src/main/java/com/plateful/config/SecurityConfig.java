@@ -53,6 +53,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Public endpoints
                 .requestMatchers("/auth/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/payments/webhook").permitAll()
                 .requestMatchers(HttpMethod.GET, "/foods/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/impact").permitAll()
                 // Authenticated endpoints (any role)

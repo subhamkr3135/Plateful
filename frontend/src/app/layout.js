@@ -81,9 +81,12 @@ export default function RootLayout({ children }) {
                   </h4>
                   <ul className="space-y-2.5 text-sm">
                     <li>
-                      <span className="text-brand-300">
+                      <a
+                        href="mailto:help@plateful.in"
+                        className="text-brand-300 hover:text-white transition"
+                      >
                         help@plateful.in
-                      </span>
+                      </a>
                     </li>
                     <li>
                       <span className="text-brand-300">

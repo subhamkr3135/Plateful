@@ -12,6 +12,8 @@ import java.util.UUID;
 public class AdminVendorResponse {
     private UUID id;
     private UUID userId;
+    private String ownerName;
+    private String ownerEmail;
     private String restaurantName;
     private String description;
     private String address;

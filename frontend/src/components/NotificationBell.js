@@ -26,9 +26,16 @@ export default function NotificationBell() {
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  // Fetch unread count on mount
+  // Fetch unread count on mount and poll every 30s while tab is visible
   useEffect(() => {
-    if (user) fetchUnreadCount();
+    if (!user) return;
+    fetchUnreadCount();
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchUnreadCount();
+      }
+    }, 30000);
+    return () => clearInterval(interval);
   }, [user]);
 
   async function fetchUnreadCount() {

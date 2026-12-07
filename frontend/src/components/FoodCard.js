@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { ShoppingBag, Clock, MapPin, Sparkles, Gift, AlertTriangle, Store, Minus, Plus, Star, Zap } from "lucide-react";
 
-export default function FoodCard({ listing, onOrder, ordering = false }) {
+export default function FoodCard({ listing, onOrder, onSelect, ordering = false }) {
   const [qty, setQty] = useState(1);
   const [imgError, setImgError] = useState(false);
   const discount = listing.discountPercent || 0;
@@ -44,7 +44,9 @@ export default function FoodCard({ listing, onOrder, ordering = false }) {
       isSurpriseBox ? "ring-2 ring-purple-200" : isNearExpiry ? "ring-2 ring-amber-200" : ""
     }`}>
       {/* Image */}
-      <div className={`h-48 flex items-center justify-center overflow-hidden relative ${
+      <div
+        onClick={() => onSelect?.(listing)}
+        className={`h-48 flex items-center justify-center overflow-hidden relative cursor-pointer ${
         isSurpriseBox
           ? "bg-gradient-to-br from-purple-100 via-pink-50 to-purple-100"
           : isNearExpiry
@@ -111,7 +113,10 @@ export default function FoodCard({ listing, onOrder, ordering = false }) {
 
       <div className="p-5 flex flex-col flex-1">
         {/* Title */}
-        <h3 className="font-bold text-lg text-gray-900 group-hover:text-brand-700 transition-colors">
+        <h3
+          onClick={() => onSelect?.(listing)}
+          className="font-bold text-lg text-gray-900 group-hover:text-brand-700 transition-colors cursor-pointer"
+        >
           {listing.foodName}
         </h3>
 

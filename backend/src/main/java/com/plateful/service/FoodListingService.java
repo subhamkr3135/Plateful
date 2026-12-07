@@ -167,6 +167,26 @@ public class FoodListingService {
         foodListingRepository.save(listing);
     }
 
+    @Transactional
+    public FoodListingResponse reactivateListing(UUID userId, UUID listingId) {
+        Vendor vendor = vendorRepository.findByUserId(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Vendor profile not found"));
+
+        FoodListing listing = foodListingRepository.findById(listingId)
+                .orElseThrow(() -> new IllegalArgumentException("Listing not found"));
+
+        if (!listing.getVendor().getId().equals(vendor.getId())) {
+            throw new SecurityException("Not authorized to modify this listing");
+        }
+        if (!listing.getPickupEndTime().isAfter(Instant.now())) {
+            throw new IllegalArgumentException("Cannot reactivate an expired listing — please create a new listing");
+        }
+
+        listing.setIsActive(true);
+        listing = foodListingRepository.save(listing);
+        return toResponse(listing, null);
+    }
+
     private FoodListingResponse toResponse(FoodListing f, Double distanceKm) {
         Vendor v = f.getVendor();
         return FoodListingResponse.builder()

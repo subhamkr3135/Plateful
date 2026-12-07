@@ -4,8 +4,9 @@ import dynamic from "next/dynamic";
 import { getNearbyFoods, getFoods, getFoodsByType, createOrder, confirmPayment } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import FoodCard from "@/components/FoodCard";
+import ListingDetailModal from "@/components/ListingDetailModal";
 import toast from "react-hot-toast";
-import { Search, MapPin, Utensils, Sparkles, Gift, AlertTriangle, Map, LayoutGrid } from "lucide-react";
+import { Search, MapPin, Utensils, Sparkles, Gift, AlertTriangle, Map, LayoutGrid, ArrowUpDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Script from "next/script";
 
@@ -50,9 +51,19 @@ export default function FoodsClientPage() {
   const [usingLocation, setUsingLocation] = useState(false);
   const [viewMode, setViewMode] = useState("list"); // "list" or "map"
   const [userCoords, setUserCoords] = useState({ lat: null, lng: null });
+  const [radiusKm, setRadiusKm] = useState(5);
+  const [sortBy, setSortBy] = useState("newest");
+  const [selectedListing, setSelectedListing] = useState(null);
   const [orderingId, setOrderingId] = useState(null);
   const { user } = useAuth();
   const router = useRouter();
+
+  // Sync user's preferred radius
+  useEffect(() => {
+    if (user?.nearMeRadiusKm) {
+      setRadiusKm(user.nearMeRadiusKm);
+    }
+  }, [user?.nearMeRadiusKm]);
 
   // Read initial ?search= and ?type= from URL on client mount
   useEffect(() => {
@@ -73,11 +84,6 @@ export default function FoodsClientPage() {
       try {
         let data;
         if (usingLocation && userCoords.lat != null && userCoords.lng != null) {
-          let radiusKm = user?.nearMeRadiusKm || 5;
-          try {
-            const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
-            if (storedUser.nearMeRadiusKm) radiusKm = storedUser.nearMeRadiusKm;
-          } catch { /* use default */ }
           const nearby = await getNearbyFoods(userCoords.lat, userCoords.lng, radiusKm);
           data = activeTab === "ALL" ? nearby : nearby.filter((l) => l.listingType === activeTab);
         } else if (activeTab === "ALL") {
@@ -94,7 +100,7 @@ export default function FoodsClientPage() {
     }
     fetchListings();
     return () => { cancelled = true; };
-  }, [activeTab, usingLocation, userCoords.lat, userCoords.lng, user?.nearMeRadiusKm]);
+  }, [activeTab, usingLocation, userCoords.lat, userCoords.lng, radiusKm]);
 
   async function loadNearby() {
     if (!navigator.geolocation) {
@@ -178,17 +184,29 @@ export default function FoodsClientPage() {
     }
   }
 
-  const filtered = listings.filter((l) => {
-    const matchSearch =
-      l.foodName?.toLowerCase().includes(search.toLowerCase()) ||
-      (l.category || "").toLowerCase().includes(search.toLowerCase()) ||
-      (l.restaurantName || "").toLowerCase().includes(search.toLowerCase()) ||
-      (l.brand || "").toLowerCase().includes(search.toLowerCase());
-    const matchCategory =
-      activeCategory === "All" ||
-      (l.category || "").toLowerCase() === activeCategory.toLowerCase();
-    return matchSearch && matchCategory;
-  });
+  const filtered = listings
+    .filter((l) => {
+      const matchSearch =
+        l.foodName?.toLowerCase().includes(search.toLowerCase()) ||
+        (l.category || "").toLowerCase().includes(search.toLowerCase()) ||
+        (l.restaurantName || "").toLowerCase().includes(search.toLowerCase()) ||
+        (l.brand || "").toLowerCase().includes(search.toLowerCase());
+      const matchCategory =
+        activeCategory === "All" ||
+        (l.category || "").toLowerCase() === activeCategory.toLowerCase();
+      return matchSearch && matchCategory;
+    })
+    .sort((a, b) => {
+      if (sortBy === "price_asc") return Number(a.sellingPrice) - Number(b.sellingPrice);
+      if (sortBy === "discount_desc") return (b.discountPercent || 0) - (a.discountPercent || 0);
+      if (sortBy === "ending_soon") {
+        return new Date(a.pickupEndTime || 0) - new Date(b.pickupEndTime || 0);
+      }
+      if (sortBy === "nearest") {
+        return (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity);
+      }
+      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+    });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
@@ -247,6 +265,35 @@ export default function FoodsClientPage() {
             <MapPin className="w-4 h-4" />
             {usingLocation ? "Show All" : "Near Me"}
           </button>
+          <div className="relative">
+            <ArrowUpDown className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            <select
+              aria-label="Sort food listings"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="pl-8 pr-3 py-3 rounded-xl border-2 border-gray-200 bg-white text-sm font-medium text-gray-600 focus:border-brand-500 outline-none"
+            >
+              <option value="newest">Newest</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="discount_desc">Biggest Discount</option>
+              <option value="ending_soon">Ending Soonest</option>
+              {usingLocation && <option value="nearest">Nearest First</option>}
+            </select>
+          </div>
+          {usingLocation && (
+            <select
+              aria-label="Search radius"
+              value={radiusKm}
+              onChange={(e) => setRadiusKm(Number(e.target.value))}
+              className="px-3 py-3 rounded-xl border-2 border-brand-200 bg-brand-50 text-sm font-semibold text-brand-700 outline-none"
+            >
+              {[2, 5, 10, 20, 50].map((r) => (
+                <option key={r} value={r}>
+                  {r} km
+                </option>
+              ))}
+            </select>
+          )}
           <button
             onClick={() => setViewMode(viewMode === "list" ? "map" : "list")}
             className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-medium transition-all duration-200 whitespace-nowrap border-2 ${
@@ -345,7 +392,7 @@ export default function FoodsClientPage() {
           listings={filtered}
           userLat={userCoords.lat}
           userLng={userCoords.lng}
-          radiusKm={user?.nearMeRadiusKm || 5}
+          radiusKm={radiusKm}
         />
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -355,10 +402,24 @@ export default function FoodsClientPage() {
               className="animate-fade-in-up opacity-0"
               style={{ animationDelay: `${i * 0.05}s` }}
             >
-              <FoodCard listing={l} onOrder={handleOrder} ordering={orderingId === l.id} />
+              <FoodCard
+                listing={l}
+                onOrder={handleOrder}
+                onSelect={setSelectedListing}
+                ordering={orderingId === l.id}
+              />
             </div>
           ))}
         </div>
+      )}
+
+      {selectedListing && (
+        <ListingDetailModal
+          listing={selectedListing}
+          onClose={() => setSelectedListing(null)}
+          onOrder={handleOrder}
+          ordering={orderingId === selectedListing.id}
+        />
       )}
 
       {/* Razorpay Checkout Script */}

@@ -28,6 +28,11 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT o FROM Order o WHERE o.id = :orderId")
     Optional<Order> findByIdForUpdate(@Param("orderId") UUID orderId);
 
+    /** Lock an order by Razorpay order ID for server-side webhook confirmation. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.razorpayOrderId = :razorpayOrderId")
+    Optional<Order> findByRazorpayOrderIdForUpdate(@Param("razorpayOrderId") String razorpayOrderId);
+
     /** Find abandoned unpaid PENDING orders older than cutoff so stock can be released. */
     @Query("SELECT o FROM Order o WHERE o.orderStatus = com.plateful.model.enums.OrderStatus.PENDING AND o.paymentStatus = com.plateful.model.enums.PaymentStatus.PENDING AND o.createdAt < :cutoff")
     List<Order> findExpiredPendingOrders(@Param("cutoff") java.time.Instant cutoff);

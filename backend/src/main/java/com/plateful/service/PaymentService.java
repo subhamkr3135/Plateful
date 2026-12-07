@@ -25,6 +25,9 @@ public class PaymentService {
     @Value("${app.razorpay.key-secret}")
     private String razorpayKeySecret;
 
+    @Value("${app.razorpay.webhook-secret:}")
+    private String razorpayWebhookSecret;
+
     /**
      * Creates a Razorpay order and returns the razorpay_order_id.
      * Amount is specified in INR — we convert to paise (smallest unit).
@@ -73,6 +76,29 @@ public class PaymentService {
     /** Get the public Razorpay key ID (needed by the frontend checkout modal). */
     public String getRazorpayKeyId() {
         return razorpayKeyId;
+    }
+
+    /** Verify X-Razorpay-Signature header for incoming Razorpay webhooks. */
+    public void verifyWebhookSignature(String rawBody, String signatureHeader) {
+        if (razorpayWebhookSecret == null || razorpayWebhookSecret.isBlank()) {
+            throw new IllegalStateException("Razorpay webhook secret is not configured");
+        }
+        if (signatureHeader == null || signatureHeader.isBlank()) {
+            throw new SecurityException("Missing Razorpay webhook signature");
+        }
+        try {
+            String expected = hmacSha256(rawBody, razorpayWebhookSecret);
+            if (!MessageDigest.isEqual(
+                    expected.getBytes(StandardCharsets.US_ASCII),
+                    signatureHeader.getBytes(StandardCharsets.US_ASCII))) {
+                throw new SecurityException("Invalid Razorpay webhook signature");
+            }
+        } catch (SecurityException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Webhook signature verification error: {}", e.getMessage(), e);
+            throw new RuntimeException("Webhook signature verification failed");
+        }
     }
 
     private String hmacSha256(String data, String key) throws Exception {

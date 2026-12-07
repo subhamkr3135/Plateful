@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import {
+  getVendorProfile,
   getMyListings,
   getVendorOrders,
   deleteListing,
+  reactivateListing,
   verifyPickup,
   getVendorAnalytics,
 } from "@/lib/api";
@@ -13,6 +15,8 @@ import toast from "react-hot-toast";
 import {
   Plus,
   Trash2,
+  RotateCcw,
+  AlertTriangle,
   CheckCircle,
   Package,
   TrendingUp,
@@ -36,14 +40,21 @@ import {
 
 export default function VendorDashboard() {
   const [tab, setTab] = useState("listings");
+  const [vendorProfile, setVendorProfile] = useState(null);
   const [listings, setListings] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [orderFilter, setOrderFilter] = useState("ALL");
   const [analytics, setAnalytics] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pickupInputs, setPickupInputs] = useState({});
   const [verifyingOrder, setVerifyingOrder] = useState(null);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+
+  useEffect(() => {
+    getVendorProfile().then(setVendorProfile).catch(() => {});
+  }, []);
+
   useEffect(() => {
     load();
   }, [tab]);
@@ -71,13 +82,23 @@ export default function VendorDashboard() {
   }
 
   async function handleDelete(id) {
-    if (!confirm("Delete this listing?")) return;
+    if (!confirm("Deactivate this listing?")) return;
     try {
       await deleteListing(id);
-      toast.success("Listing deleted");
+      toast.success("Listing deactivated");
       load();
     } catch (err) {
-      toast.error(err.message || "Delete failed");
+      toast.error(err.message || "Deactivate failed");
+    }
+  }
+
+  async function handleReactivate(id) {
+    try {
+      await reactivateListing(id);
+      toast.success("Listing reactivated!");
+      load();
+    } catch (err) {
+      toast.error(err.message || "Could not reactivate listing");
     }
   }
 
@@ -112,6 +133,22 @@ export default function VendorDashboard() {
   return (
     <ProtectedRoute roles={["ROLE_VENDOR"]}>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        {/* Verification banner for unverified vendors */}
+        {vendorProfile && vendorProfile.verified === false && (
+          <div className="mb-6 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-sm font-bold text-amber-900">
+                Store Verification Pending
+              </h3>
+              <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
+                Your store <strong>{vendorProfile.restaurantName}</strong> is currently awaiting admin approval.
+                You&apos;ll receive a notification as soon as you&apos;re verified and ready to publish listings.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div>
@@ -235,7 +272,7 @@ export default function VendorDashboard() {
                         </span>
                       )}
                     </div>
-                    {!isInactive && (
+                    {!isInactive ? (
                       <button
                         onClick={() => handleDelete(l.id)}
                         aria-label={`Deactivate ${l.foodName}`}
@@ -243,6 +280,15 @@ export default function VendorDashboard() {
                         className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all duration-200 opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                       >
                         <Trash2 className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleReactivate(l.id)}
+                        aria-label={`Reactivate ${l.foodName}`}
+                        title="Reactivate listing"
+                        className="p-2 text-brand-600 hover:bg-brand-50 rounded-lg transition-all duration-200"
+                      >
+                        <RotateCcw className="w-4 h-4" />
                       </button>
                     )}
                   </div>
@@ -275,9 +321,48 @@ export default function VendorDashboard() {
               </div>
               <p className="text-gray-500 font-medium">No orders yet</p>
             </div>
-          ) : (
-            <div className="space-y-3">
-              {orders.map((o, i) => (
+          ) : (() => {
+            const filteredVendorOrders = orders.filter((o) =>
+              orderFilter === "ALL" ? true : o.orderStatus === orderFilter
+            );
+            return (
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { key: "ALL", label: `All (${orders.length})` },
+                  {
+                    key: "CONFIRMED",
+                    label: `Ready for Pickup (${orders.filter((o) => o.orderStatus === "CONFIRMED").length})`,
+                  },
+                  {
+                    key: "COMPLETED",
+                    label: `Completed (${orders.filter((o) => o.orderStatus === "COMPLETED").length})`,
+                  },
+                  {
+                    key: "CANCELLED",
+                    label: `Cancelled (${orders.filter((o) => o.orderStatus === "CANCELLED").length})`,
+                  },
+                ].map((f) => (
+                  <button
+                    key={f.key}
+                    onClick={() => setOrderFilter(f.key)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
+                      orderFilter === f.key
+                        ? "bg-brand-600 text-white shadow-sm"
+                        : "bg-white border border-gray-200 text-gray-600 hover:border-brand-300"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              {filteredVendorOrders.length === 0 ? (
+                <p className="text-sm text-gray-400 text-center py-12">
+                  No orders with this status.
+                </p>
+              ) : (
+              <div className="space-y-3">
+              {filteredVendorOrders.map((o, i) => (
                 <div
                   key={o.id}
                   className="card p-5 animate-fade-in-up opacity-0"
@@ -356,8 +441,11 @@ export default function VendorDashboard() {
                   </div>
                 </div>
               ))}
+              </div>
+              )}
             </div>
-          )
+            );
+          })()
         ) : (
           <div className="space-y-6">
             {analytics.length === 0 ? (

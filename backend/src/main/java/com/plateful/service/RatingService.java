@@ -83,7 +83,7 @@ public class RatingService {
 
     @Transactional(readOnly = true)
     public List<RatingResponse> getVendorRatings(UUID vendorId) {
-        return ratingRepository.findByVendorId(vendorId)
+        return ratingRepository.findByVendorIdWithUser(vendorId)
                 .stream()
                 .map(this::toResponse)
                 .toList();
